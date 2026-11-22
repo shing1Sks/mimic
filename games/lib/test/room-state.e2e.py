@@ -27,7 +27,8 @@ def free_port():
     raise SystemExit('no free port')
 
 
-PORT = free_port()
+BASE = os.environ.get('BASE')   # e.g. https://mimic.shing.in/play: test the live site instead of a local server
+PORT = None if BASE else free_port()
 PHONE_INIT = """
 if (typeof DeviceOrientationEvent !== 'undefined') setInterval(() => {
   const n = () => (Math.random() - 0.5) * 0.02;
@@ -66,9 +67,10 @@ check.failed = False
 
 
 def main():
-    srv = subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'serve.py'), str(PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    srv = None if BASE else subprocess.Popen([sys.executable, os.path.join(ROOT, 'tools', 'serve.py'), str(PORT)], cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = BASE or f'http://127.0.0.1:{PORT}'
     try:
-        for _ in range(150):
+        for _ in range(0 if BASE else 150):
             try:
                 urllib.request.urlopen(f'http://127.0.0.1:{PORT}/signal-info', timeout=1); break
             except Exception:
@@ -78,7 +80,7 @@ def main():
             errs = []
             host = b.new_context(viewport={'width': 1280, 'height': 720}).new_page()
             host.on('pageerror', lambda e: errs.append('host: ' + str(e)[:300]))
-            host.goto(f'http://127.0.0.1:{PORT}/cricket/')
+            host.goto(f'{base}/cricket/')
             host.wait_for_function('window.__cricket && __cricket.people.ready && __cricket.net', timeout=60000)
             host.click('[data-act=versus]')
             host.wait_for_function("document.getElementById('online-url').value.length > 0", timeout=15000)
@@ -112,7 +114,7 @@ def main():
                 ph = ctx.new_page(); ph.on('pageerror', lambda e: errs.append('phone: ' + str(e)[:300]))
                 ph.goto(u.replace('localhost', '127.0.0.1'))
                 ph.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=20000)
-                ph.wait_for_function('__mimicPhone.R.on === true', timeout=5000)
+                if not BASE: ph.wait_for_function('__mimicPhone.R.on === true', timeout=5000)   # (the dev server's phone log)
                 ph.tap('.mode[data-mode=grip]')
                 phones.append(ph)
             host.wait_for_function('MimicLink.phones().filter(p => p.connected).length === 2', timeout=20000)
@@ -189,7 +191,7 @@ def main():
             check(not [e for e in errs if 'favicon' not in e], f'no page errors: {errs[:6]}')
             b.close()
     finally:
-        srv.terminate()
+        if srv: srv.terminate()
     print('FAILED' if check.failed else 'ALL PASS')
     sys.exit(1 if check.failed else 0)
 

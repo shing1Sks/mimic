@@ -127,6 +127,8 @@
     room.t -= dt;
     if (room.t > 0) return;
     room.t = 0.4;
+    // (debug, the promo renders: G.forceSeat = n draws this screen as an online room whose seat n is far away)
+    if (G.forceSeat != null) { room.seat = G.forceSeat; room.kind = 'state'; return; }
     room.seat = -1; room.guest = null; room.kind = null;
     if (!window.MimicRoom || !MimicRoom.active || !window.MimicLink) return;
     const ps = MimicLink.phones();

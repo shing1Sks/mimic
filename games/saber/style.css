@@ -136,7 +136,7 @@ button.nav { font-family: var(--font); cursor: pointer; }
 #banner.fail { color: var(--coral); }
 @keyframes banner { 0% { opacity: 0; letter-spacing: 0.8em; } 20% { opacity: 1; letter-spacing: 0.3em; } 75% { opacity: 1; } 100% { opacity: 0; } }
 
-#toast { position: fixed; left: 50%; bottom: 14vh; transform: translateX(-50%); padding: 10px 18px; background: var(--panel); border: 1px solid var(--coral); color: var(--ink); letter-spacing: 0.08em; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#toast { position: fixed; left: 50%; bottom: 14vh; transform: translateX(-50%); z-index: 80; padding: 10px 18px; background: rgba(16, 9, 28, 0.96); border: 1px solid var(--coral); color: var(--ink); letter-spacing: 0.08em; opacity: 0; transition: opacity .3s; pointer-events: none; }
 #toast.show { opacity: 1; }
 
 #cursor { position: fixed; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 2px solid var(--mint); border-radius: 50%; box-shadow: 0 0 14px var(--mint); pointer-events: none; display: none; z-index: 10; }
@@ -317,8 +317,8 @@ body.playing .mimic-badge { display: none; }
   .best .row:not(.cur) { display: none; }
   .tag { display: none; }
 }
-/* short screens: the top-right Mimic badge already says no phone is paired */
-@media (max-height: 700px) { .notice { display: none !important; } }
+/* short screens: the badge already says no phone; keep just the scan chip, the way to a phone */
+@media (max-height: 700px) { #noticeText { display: none; } .notice { padding: 0; border: 0; background: none; } }
 @media (max-height: 640px) {
   .calib-intro { display: none; }
   .song .m { display: none; }
@@ -458,3 +458,44 @@ body.playing .mimic-badge { display: none; }
 @keyframes logoIn { from { opacity: 0; letter-spacing: 0.5em; filter: blur(6px); } to { opacity: 1; letter-spacing: 0.18em; filter: none; } }
 /* call-outs belong to play: never bleed over pause or results */
 body:not(.playing) #banner, body:not(.playing) #pops { visibility: hidden; }
+/* ---------- scan to play: the first screen's way in (mimic-link renders the card inside .s-scan) ---------- */
+#splash { gap: clamp(10px, 2.4svh, 22px); }
+#splash .brand.big .logo { font-size: clamp(40px, min(5.6vw, 9.5svh), 88px); }
+.s-scan { --mml-acc: var(--mint); --mml-q: clamp(132px, 24svh, 220px); --mml-q-on: clamp(84px, 13svh, 120px); font-family: var(--font); }
+.s-scan .mml-card { width: min(440px, 92vw); padding: clamp(14px, 2.6svh, 24px) clamp(18px, 2vw, 28px); gap: clamp(10px, 2svh, 18px); border-radius: 0;
+  background: linear-gradient(170deg, rgba(30, 15, 48, 0.88), rgba(12, 6, 22, 0.9)); border: 1px solid rgba(111, 245, 210, 0.22); box-shadow: none;
+  clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.s-scan .mml-card .cq { border-radius: 4px; box-shadow: 0 0 0 1px rgba(111, 245, 210, 0.5), 0 0 34px rgba(111, 245, 210, 0.28); }
+.s-scan .mml-card .ct { align-items: center; gap: clamp(5px, 1.1svh, 10px); }
+.s-scan .mml-card .ck { letter-spacing: 0.32em; font-weight: 600; }
+.s-scan .mml-card .ch { font-size: clamp(19px, 3.1svh, 27px); font-weight: 400; letter-spacing: 0.14em; text-transform: uppercase; }
+.s-scan .mml-card ol { width: max-content; max-width: 100%; text-align: left; letter-spacing: 0.03em; }
+.s-scan .mml-card.stack ol li { justify-content: flex-start; }
+.s-scan .mml-card ol li > b:first-child { border-radius: 2px; font-weight: 700; }
+.s-scan .mml-card .cs, .s-scan .mml-card .cf { letter-spacing: 0.06em; }
+.s-scan .mml-card.on { border-color: rgba(111, 245, 210, 0.45); }
+.s-scan .mml-card .cr { border-radius: 2px; letter-spacing: 0.06em; font-size: clamp(15px, 2.1svh, 18px); padding: 10px 18px; white-space: nowrap; animation: crGlow 1.6s ease-in-out infinite; }
+@keyframes crGlow { 50% { box-shadow: 0 0 22px rgba(111, 245, 210, 0.35); border-color: rgba(111, 245, 210, 0.85); } }
+.s-scan .mml-card .cr b { color: var(--mint); font-weight: 700; letter-spacing: 0.1em; }
+.s-scan .mml-card ul li { letter-spacing: 0.06em; }
+.s-alt { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--dim); font-size: 13px; letter-spacing: 0.05em; text-align: center; }
+.s-alt b { color: var(--ink); font-weight: 600; }
+.s-alt #sApp { font-size: 12px; opacity: 0.8; }
+body.on-splash .mimic-badge { display: none; }   /* the card says it, louder */
+@media (max-height: 700px) { .s-scan .mml-card .cf { display: none; } #splash .tag { display: none; } }
+
+/* menu (mouse mode) and pause (phone lost): a small scan chip instead of a wall of pairing text */
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.notice-scan .mml-chip, .pause-scan .mml-chip { border-color: rgba(111, 245, 210, 0.45); color: var(--mint); }
+.pause-scan { align-self: center; }
+#pauseTip { max-width: 380px; margin: 0 auto; line-height: 1.5; }
+.pause-scan[hidden] { display: none; }
+
+/* the browser's autoplay rule: the music waits for one click on this page (a phone's HOLD is not one) */
+#soundgate { position: fixed; top: 14px; left: 16px; z-index: 70; display: flex; align-items: center; gap: 10px; padding: 9px 16px 9px 12px;
+  background: rgba(20, 8, 16, 0.86); border: 1px solid rgba(255, 106, 61, 0.6); box-shadow: 0 0 24px rgba(255, 106, 61, 0.25); color: var(--ink); font-size: 14px; letter-spacing: 0.04em; cursor: pointer; backdrop-filter: blur(6px); }
+#soundgate svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--coral); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#soundgate b { color: var(--coral); font-weight: 600; }
+#soundgate.nudge { animation: nudge .5s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes nudge { 30% { transform: scale(1.08); } 60% { transform: translateX(-6px); } 80% { transform: translateX(4px); } }
+@media (prefers-reduced-motion: reduce) { .s-scan .mml-card .cr, #soundgate.nudge { animation: none; } }

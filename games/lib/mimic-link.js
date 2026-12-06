@@ -242,7 +242,7 @@
       sid: d.sid, mode: d.mode === 'pad' || d.mode === 'grip' ? d.mode : 'wand', name: String(d.name || 'Phone').slice(0, 24),
       pc: new RTCPeerConnection({ iceServers: ice }), iceQ: [], ctl: null, motion: null, open: false,
       axes: [0, 0, 0, 0, 0, 0], buttons: 0, pad: {}, ts: 0, lastSeq: 0, stampT: 0, hist: [], tl: P().createTimeline(),
-      rttMs: null, offset: null, bestRtt: Infinity, latencyMs: null, hz: 0, _cnt: 0, _cntT: now(), t0: now(),
+      rttMs: null, offset: null, bestRtt: Infinity, latencyMs: null, hz: 0, _cnt: 0, _cntT: now(), t0: now(), pongT: 0,
     });
     p.label = '';
     const k = id + ':' + d.sid;
@@ -299,6 +299,7 @@
         emit('change', phones());
         renderAll();
       } else if (m.t === 'pong' && typeof m.pc === 'number') {
+        p.pongT = now();
         const rtt = now() - m.pc;
         p.rttMs = p.rttMs === null ? rtt : p.rttMs * 0.7 + rtt * 0.3;
         if (typeof m.ph === 'number' && rtt <= p.bestRtt * 1.5 + 2) {
@@ -315,8 +316,13 @@
   const now = () => (global.performance ? performance.now() : Date.now());
   const timeOrigin = () => (global.performance && performance.timeOrigin) || 0;
 
+  // a phone that stops answering (its tab was killed without a goodbye, the browser was swiped away)
+  // is dropped after this long, instead of the ~30 s the link takes to fail: a rescan then takes the
+  // player's place at once. A phone that was only asleep reconnects by itself when it wakes.
+  const SILENT_MS = 8000;
   function ping(p) {
     if (!p.ctl || p.ctl.readyState !== 'open') return;
+    if (now() - (p.pongT || p.t0) > SILENT_MS) { drop(p); return; }
     p.ctl.send(JSON.stringify({ t: 'ping', pc: now(), rtt: p.rttMs === null ? undefined : Math.round(p.rttMs) }));
     clearTimeout(p.pingT);
     p.pingT = setTimeout(() => ping(p), p.bestRtt === Infinity || (now() - p.t0) < 5000 ? 250 : 1000);

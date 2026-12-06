@@ -12,7 +12,26 @@
   const W = TideScene.createWorld($('gl'));
   const deep = TideDeep.create(W);
   const synth = new TideAudio.Synth();
-  const mc = new MimicController();          // menus and solo: whichever phone is sending, else the mouse
+  /** A browser phone (mimic-link) whose page stopped sending: it keeps its last pose until its link times out. */
+  function staleWeb(p) {
+    if (!/mimic web/i.test(p.id) || !window.MimicLink || !MimicLink.phones) return false;
+    const w = MimicLink.phones().find(x => x.index === p.index);
+    return !!w && !w.live;
+  }
+  /** MimicController, but a dead browser tab still in the list gives way to a phone that is sending (a rescan plays at once). */
+  class LiveController extends MimicController {
+    _findPad() {
+      const p = super._findPad();
+      if (!p || !staleWeb(p)) return p;
+      const live = g => g && g !== p && g.axes.length >= 6 && /mimic/i.test(g.id) && g.buttons.length < 16 && !(g.axes[0] === 0 && g.axes[1] === 0 && g.axes[2] === 0 && g.axes[5] === 0) && !staleWeb(g);
+      return Array.from(navigator.getGamepads ? navigator.getGamepads() : []).find(live) || p;
+    }
+  }
+  const mc = new LiveController();           // menus and solo: whichever phone is sending, else the mouse
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, and its keys
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Tidecast: Depths', accent: '#ffb84d',
+    how: 'Hold it like the handle of a rod, screen up, thumb on A. Cast it, steer the lure, pull back on a bite.',
+    labels: { a: 'cast (hold, flick, let go) · reel · pick', b: 'pause · back', one: 'next bait', two: 'tackle box', center: 'point out to sea, tap to re-aim' } });
   const COLORS = ['#ffb84d', '#5fd6c8', '#ff7a8a', '#a993ff'];
   const SLOT_X = { 1: [0], 2: [-1.6, 1.6], 3: [-3, 0, 3], 4: [-3.9, -1.3, 1.3, 3.9] };
   const rec = (name, data) => { if (window.MimicRec && MimicRec.event) MimicRec.event(name, data); };
@@ -103,12 +122,13 @@
   let keyPad = null;
   const ctrlMode = c => c && c.source === 'phone' ? (c.mode || 'wand') : 'mouse';
   /** A button's name on this controller (Grip: the volume keys, Wand: A/B, mouse: click/keys). */
-  const K = (c, b) => c.keyName(b);
+  // (a browser phone's Wand labels its centre key CENTRE, where the app's Wand says Center)
+  const K = (c, b) => b === 'center' && c.via === 'browser' ? 'CENTRE' : c.keyName(b);
   const kbd = s => '<kbd>' + s + '</kbd>';
 
   // ------------------------------------------------------------------ state
   let state = 'title', prevState = 'title', settingsFrom = 'title', shopFrom = 'title';
-  const SCREENS = ['title', 'lobby', 'align', 'journal', 'settings', 'pause', 'results', 'shop'];
+  const SCREENS = ['title', 'howto', 'lobby', 'align', 'journal', 'settings', 'pause', 'results', 'shop'];
   const MENU = new Set(SCREENS);
   let sess = null;
   let soloMode = 'calm';
@@ -808,6 +828,7 @@
     synthStrainMax = 0;
     for (const p of S.players) {
       if (p.kind !== 'solo') p.mc.update();   // solo rides mc, updated by the frame
+      if (p.kind !== 'keys' && S.count <= 0 && watchPhone(p, dt)) return;
       stepPlayer(p, dt, nowS);
     }
     stepDeep(dt, nowS);
@@ -1048,7 +1069,7 @@
   function keyRows(c) {
     const g = { a: 'Vol Down', b: 'Vol Up', center: 'CENTRE' };
     const live = c && c.connected && c.source === 'phone';
-    const wandK = b => live && ctrlMode(c) === 'wand' ? c.keyName(b) : { a: 'A', b: 'B', center: 'Center' }[b];
+    const wandK = b => live && ctrlMode(c) === 'wand' ? K(c, b) : { a: 'A', b: 'B', center: 'Center' }[b];
     const gripK = b => live && ctrlMode(c) === 'grip' ? c.keyName(b) : g[b];
     return `<span></span><b>Wand</b><b>Grip</b>
       <span>Cast (hold, let go)</span><span>${kbd(wandK('a'))}</span><span>${kbd(gripK('a'))}</span>
@@ -1077,8 +1098,8 @@
     const c = mc, ph = c.connected && c.source === 'phone';
     const mode = ctrlMode(c);
     $('alignText').innerHTML = ph
-      ? `Hold the phone like the rod's handle, top edge toward the tip${mode === 'wand' ? ', ' + kbd(c.keyName('a')) + ' under your thumb' : ''}. Point it at the horizon and press ${kbd(c.keyName('center'))}.`
-      : 'No phone paired: the mouse plays the rod. Hold the left button, flick the mouse up then down, let go. Pair Mimic (Wand) for the real thing.';
+      ? `Hold the phone like the rod's handle, top edge toward the tip${mode === 'wand' ? ', ' + kbd(c.keyName('a')) + ' under your thumb' : ''}. Point it at the horizon and press ${kbd(K(c, 'center'))}.`
+      : 'No phone yet: the mouse plays the rod. Hold the left button, flick the mouse up then down, let go. For the real thing, go back and scan the code with your phone.';
   }
 
   // journal: a field guide, one sketched page per species
@@ -1227,6 +1248,8 @@
   }
   function renderLobby(inputs) {
     const slots = lobby.st.slots;
+    const phones = inputs.filter(p => p.kind === 'slot').length, qr = qrOn('lobbyJoin');
+    const waiting = inputs.some(p => p.kind === 'slot' && !slots.some(s => s && s.id === p.id));
     let html = '';
     slots.forEach((s, i) => {
       const inp = s && inputs.find(p => p.id === s.id);
@@ -1236,17 +1259,23 @@
         const hand = lobby.hands[s.id] === 'left' ? 'Left' : 'Right';
         const sp = c ? clamp(c.angularSpeed / 12, 0, 1) : 0;
         const help = s.kind === 'keys' ? 'Mouse is the rod · hold Space or click to cast · H hand · Backspace leaves'
-          : `Swing to test · ${kbd(c.keyName('center'))} aligns · ${kbd(c.keyName('one'))} hand · ${kbd(c.keyName('b'))} leaves`;
+          : `Swing to test · ${kbd(K(c, 'center'))} aligns · ${kbd(c.keyName('one'))} hand · ${kbd(c.keyName('b'))} leaves`;
         html += `<div class="slot joined" style="--c:${COLORS[i]}"><div class="hat"></div><div class="tag">P${i + 1}</div><div class="st">${mode} · ${hand} hand</div><div class="meter"><i style="width:${(sp * 100).toFixed(0)}%"></i></div><div class="help">${help}</div></div>`;
       } else {
-        html += `<div class="slot" style="--c:${COLORS[i]}"><div class="hat"></div><div class="tag">P${i + 1}</div><div class="st">Press A to join</div><div class="help">Wand ${kbd('A')} · Grip ${kbd('Vol Down')}<br>keyboard ${kbd('Space')}</div></div>`;
+        // a phone that is here but not on the dock only needs to press; otherwise it starts with a scan
+        const st = waiting || !qr ? 'Press A to join' : 'Scan to join';
+        // (how to join, once: in the next free spot)
+        const help = i !== slots.indexOf(null) ? '' : qr ? `Scan the code, tap ${kbd('START')}, press ${kbd('A')}<br>keyboard ${kbd('Space')}` : `Wand ${kbd('A')} · Grip ${kbd('Vol Down')}<br>keyboard ${kbd('Space')}`;
+        html += `<div class="slot" style="--c:${COLORS[i]}"><div class="hat"></div><div class="tag">P${i + 1}</div><div class="st">${st}</div><div class="help">${help}</div></div>`;
       }
     });
     if ($('slots').dataset.k !== html) { $('slots').innerHTML = html; $('slots').dataset.k = html; }
     const n = slots.filter(Boolean).length;
-    const phones = inputs.filter(p => p.kind === 'slot').length;
+    const unstarted = window.MimicLink && MimicLink.phones ? MimicLink.phones().filter(x => !x.live).length : 0;
     const st = n ? `${n} on the dock. A joined player <b>holds A</b> to start <span class="hold"><i style="width:${(lobby.st.hold / LB.HOLD_TO_START * 100).toFixed(0)}%"></i></span>`
-      : phones ? `${phones} phone${phones > 1 ? 's' : ''} paired. Press A on each phone to join.` : 'Pair phones in Mimic (Wand or Grip) or scan the code, then press A.';
+      : phones ? `${phones} phone${phones > 1 ? 's' : ''} connected. Press <b>A</b> on each phone to grab a spot.`
+      : unstarted ? 'Phone found: tap <b>START</b> on it, then press <b>A</b>.'
+      : qr ? 'Scan the code with each phone, tap <b>START</b>, then press <b>A</b>.' : 'Pair phones in Mimic (Wand or Grip), then press A.';
     if ($('lobbyStatus').innerHTML !== st) $('lobbyStatus').innerHTML = st;
     $('lobbyStart').classList.toggle('disabled', !n);
   }
@@ -1274,6 +1303,7 @@
       case 'calm': case 'derby': synth.ui('go'); startSolo(k); break;
       case 'party': synth.ui('go'); openLobby(); break;
       case 'journal': synth.ui('ok'); renderJournal(); setScreen('journal'); break;
+      case 'howto': synth.ui('ok'); renderTitle(); setScreen('howto'); break;
       case 'shop': synth.ui('ok'); shopFrom = state; renderShop(); setScreen('shop'); break;
       case 'shopBack': synth.ui('back'); setScreen(shopFrom); if (shopFrom === 'title') renderTitle(); break;
       case 'buy': if (D.buy(store, v)) { save(); synth.fanfare(1); renderShop(); } else synth.ui('back'); break;
@@ -1295,8 +1325,15 @@
       case 'again': synth.ui('go'); restart(); break;
     }
   }
-  function pause() { if (state !== 'play') return; synth.ui('back'); synth.strain(0); setScreen('pause'); $('pauseEnd').textContent = sess.mode === 'calm' ? 'End session' : 'End round'; }
-  function resume() { if (!sess) return; synth.ui('ok'); setScreen('play'); sess.players.forEach(p => { p.armed = false; }); }
+  /** why: a line over the pause menu (a phone that stopped sending), or nothing. */
+  function pause(why) {
+    if (state !== 'play') return;
+    synth.ui('back'); synth.strain(0); setScreen('pause'); $('pauseEnd').textContent = sess.mode === 'calm' ? 'End session' : 'End round';
+    $('pauseWhy').innerHTML = typeof why === 'string' ? why : '';
+    $('pauseWhy').classList.toggle('hidden', typeof why !== 'string');
+  }
+  let resumedT = -1e9;
+  function resume() { if (!sess) return; synth.ui('ok'); setScreen('play'); sess.players.forEach(p => { p.armed = false; }); resumedT = performance.now(); }
 
   document.addEventListener('click', e => {
     const el = e.target.closest && e.target.closest('[data-act]');
@@ -1331,15 +1368,18 @@
   /** Phone buttons outside play: B backs out, Center on the align screen starts. */
   function phoneMenus() {
     if (!mc.connected || mc.source !== 'phone') return;
-    if (state === 'align' && mc.pressed('center')) act('alignGo');
+    // A anywhere on the title dives (pointing picks any other button); on the align screen it is "Lines in"
+    if (state === 'title' && mc.pressed('a') && !cursor.hovering) act('calm');
+    else if (state === 'align' && (mc.pressed('center') || (mc.pressed('a') && !cursor.hovering))) act('alignGo');
     else if (mc.pressed('b')) {
       if (state === 'pause') resume();
       else if (state === 'settings') act('setBack');
       else if (state === 'shop') act('shopBack');
-      else if (state === 'journal' || state === 'align' || state === 'results') toTitle();
+      else if (state === 'journal' || state === 'align' || state === 'results' || state === 'howto') toTitle();
     }
   }
   function playButtons() {
+    if (performance.now() - resumedT < 250) return;   // the B that just resumed is not a new pause
     for (const p of sess.players) {
       const c = p.mc;
       if (c.source === 'phone' && (c.pressed('b') || c.pressed('home') || c.pressed('plus'))) { pause(); return; }
@@ -1348,9 +1388,18 @@
 
   // ------------------------------------------------------------------ badge + hint bar
   let chipKey = '', hintKey = '';
+  /** Is a scan-to-play card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = id => { const e = $(id || 't-scan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /**
+   * The badge and the title's phone line. Browser phones are shown by the scan card itself; the line
+   * speaks for the Mimic app (Bluetooth) and for a page with no QR. Vibration setup (WebHID) is the
+   * app's alone, so its button shows only with an app phone.
+   */
   function updateChip() {
     const n = MimicController.all().length;
-    const key = mc.source + '|' + mc.mode + '|' + n;
+    const app = mc.connected && mc.via === 'app';
+    const web = (mc.connected && mc.via === 'browser') || (!!window.MimicLink && !!MimicLink.phones && MimicLink.phones().length > 0);
+    const key = [mc.source, mc.mode, n, app, web, qrOn()].join('|');
     if (key === chipKey) return;
     chipKey = key;
     const on = mc.connected;
@@ -1359,8 +1408,13 @@
     $('chip').querySelector('span').textContent = on ? (n > 1 ? n + ' phones' : dev + ' connected') : 'No phone: mouse';
     const ct = $('titleCtrl');
     ct.classList.toggle('on', on);
-    ct.querySelector('span').textContent = on ? dev + ' connected' + (n > 1 ? ' · ' + n + ' phones' : '') : 'No phone yet: the mouse stands in';
-    ct.querySelector('small').textContent = on ? 'Point at a button and press ' + mc.keyName('a') + '. Hold it like a rod.' : 'Open Mimic, pick Wand (or Grip), pair over Bluetooth.';
+    ct.classList.toggle('hidden', web && !app);          // the card already says it, louder
+    $('t-scan').classList.toggle('hidden', app);          // an app phone is playing: no need for a code
+    $('t-app').classList.toggle('hidden', app || web || !qrOn());
+    $('rumbleBtn').classList.toggle('hidden', !app);
+    ct.querySelector('span').textContent = on ? (app ? 'Mimic app · ' : '') + dev + ' connected' + (n > 1 ? ' · ' + n + ' phones' : '') : 'No phone yet: the mouse stands in';
+    ct.querySelector('small').textContent = on ? 'Point at a button and press ' + mc.keyName('a') + '. Hold it like a rod.'
+      : qrOn() ? 'Scan the code with your phone, or click DIVE to play with the mouse.' : 'Open Mimic, pick Wand (or Grip), pair over Bluetooth.';
     if (state === 'title') renderTitle();
     if (state === 'align') renderAlign();
   }
@@ -1370,8 +1424,8 @@
     let h = '';
     if (state === 'title') h = ph ? kb('Point', 'choose') + kb(mc.keyName('a'), 'select') : kb('Click', 'choose');
     else if (state === 'lobby') h = kb('A', 'join') + kb('B', 'leave') + kb('Hold A', 'start');
-    else if (state === 'align') h = ph ? kb(mc.keyName('center'), 'aim set, start') + kb(mc.keyName('b'), 'back') : kb('Enter', 'start') + kb('Esc', 'back');
-    else if (state === 'journal' || state === 'results') h = ph ? kb('Point', 'choose') + kb(mc.keyName('a'), 'select') + kb(mc.keyName('b'), 'back') : kb('Click', 'choose') + kb('Esc', 'back');
+    else if (state === 'align') h = ph ? kb(K(mc, 'center'), 'aim set, start') + kb(mc.keyName('b'), 'back') : kb('Enter', 'start') + kb('Esc', 'back');
+    else if (state === 'journal' || state === 'results' || state === 'howto') h = ph ? kb('Point', 'choose') + kb(mc.keyName('a'), 'select') + kb(mc.keyName('b'), 'back') : kb('Click', 'choose') + kb('Esc', 'back');
     else if (state === 'pause') h = ph ? kb(mc.keyName('a'), 'select') + kb(mc.keyName('b'), 'resume') : kb('Click', 'choose') + kb('Esc', 'resume');
     else if (state === 'settings') h = ph ? kb(mc.keyName('a'), 'change') + kb(mc.keyName('b'), 'back') : kb('Click', 'change') + kb('Esc', 'back');
     const key = state + '|' + h;
@@ -1379,7 +1433,65 @@
     hintKey = key;
     $('mhint').innerHTML = h;
     $('mhint').classList.toggle('hidden', !h);
-    $('pauseTip').innerHTML = ph ? 'Rod drifted off the sea? Point it out and press ' + kbd(mc.keyName('center')) + '.' : 'The mouse plays the rod: hold the left button, flick, let go.';
+    $('pauseTip').innerHTML = ph ? 'Rod drifted off the sea? Point it out and press ' + kbd(K(mc, 'center')) + '.' : 'The mouse plays the rod: hold the left button, flick, let go.';
+  }
+
+  // ------------------------------------------------------------------ browser phones: one line on each phone's screen
+  const keyOf = (c, k) => c && c.connected && c.source === 'phone' ? K(c, k) : { a: 'A', b: 'B', center: 'CENTRE' }[k];
+  const plain = h => String(h || '').replace(/<[^>]+>/g, '');
+  /** What this player does right now, short enough for a phone (the card on screen says more). */
+  function phoneLine(p) {
+    const a = keyOf(p.mc, 'a');
+    switch (p.st) {
+      case 'wait': return 'Get ready: point the rod out to sea';
+      case 'ready': return cfg.release ? 'Swing the rod back over your shoulder, snap it forward' : p.castHold ? 'Swing back, snap it forward, let go' : `Hold ${a}, swing back, snap it forward, let go`;
+      case 'flight': return 'Line out... hold the rod level';
+      case 'dive': return `Tip down dives, lift to climb, turn to glide · hold ${a} to reel`;
+      case 'bite': return 'BITE! Pull the rod back, hard';
+      case 'catch': return choosing() ? `Tilt the rod to choose · ${a} confirms` : 'Landed!';
+    }
+    const cs = cardState(p);
+    return plain(cs.hint) || plain(cs.what);
+  }
+  /**
+   * mimic-link MimicLink.hint: menus speak to every phone, play and the lobby to each player's own
+   * phone (the app's phones have no screen for it). Sent only when something changed.
+   */
+  let phoneKey = '';
+  function sayOnPhones() {
+    if (!window.MimicLink || !MimicLink.hint) return;
+    const a = keyOf(mc, 'a'), b = keyOf(mc, 'b');
+    const lines = [];
+    if (state === 'play' && sess) {
+      for (const p of sess.players) if (p.mc && p.mc.via === 'browser' && p.mc.padIndex != null) lines.push([p.mc.padIndex, (sess.players.length > 1 ? p.name + ': ' : '') + phoneLine(p)]);
+    } else if (state === 'lobby' && lobby.st) {
+      lines.push([null, `Press ${a} to grab a spot on the dock`]);
+      lobby.st.slots.forEach((s, i) => {
+        const c = s && s.kind === 'slot' ? slotCtrls[+s.id.slice(5)] : null;
+        if (c && c.via === 'browser' && c.padIndex != null) lines.push([c.padIndex, `You're P${i + 1} · hold ${keyOf(c, 'a')} to start · ${keyOf(c, 'b')} leaves`]);
+      });
+    } else {
+      const t = { title: `Press ${a} to dive · or point at a button and press ${a}`, align: `Point the phone out to sea and press ${keyOf(mc, 'center')}`,
+        pause: `Point at Resume and press ${a} · ${b} resumes` }[state] || `Point at a button and press ${a} · ${b} goes back`;
+      lines.push([null, t]);
+    }
+    const k = JSON.stringify(lines);
+    if (k === phoneKey) return;
+    phoneKey = k;
+    lines.forEach(([i, t]) => MimicLink.hint(i, t));
+  }
+  /** A phone that stops mid-round (page closed, screen locked, app gone): pause and say what to do. True if it paused. */
+  function watchPhone(p, dt) {
+    const c = p.mc;
+    const w = c.via === 'browser' && window.MimicLink && MimicLink.phones ? MimicLink.phones().find(x => x.index === c.padIndex) : null;
+    if (c.connected && c.source === 'phone' && !(w && !w.live)) { p.phoneSeen = true; p.lostT = 0; p.lostWeb = c.via === 'browser'; return false; }
+    if (!p.phoneSeen) return false;
+    p.lostT = (p.lostT || 0) + dt;
+    if (p.lostT < 1.2) return false;
+    p.phoneSeen = false; p.lostT = 0;   // watched again once it sends (with none, the mouse stands in solo)
+    pause(`<b>${sess.players.length > 1 ? p.name + "'s phone" : 'Your phone'}</b> stopped sending. ` + (p.lostWeb ? 'Wake it up and keep the game page open on it (or scan the code again), then resume.' : 'Reconnect it (Mimic, Wand mode), then resume.'));
+    rec('phone-lost', { p: p.i, web: !!p.lostWeb });
+    return true;
   }
 
   // ------------------------------------------------------------------ the camera director
@@ -1459,7 +1571,8 @@
     synth.tick(dt, sess && sess.players.some(p => p.st === 'fight') ? 1 : 0.3);
     if (state === 'lobby') lobbyFrame(dt);
     if (sess && state === 'play') { playButtons(); if (state === 'play') stepSession(dt, nowS); renderHud(); }
-    if (state === 'title' || state === 'lobby' || state === 'journal' || ((state === 'settings' || state === 'shop') && !sess) || state === 'align') {
+    sayOnPhones();
+    if (state === 'title' || state === 'howto' || state === 'lobby' || state === 'journal' || ((state === 'settings' || state === 'shop') && !sess) || state === 'align') {
       titleT += dt;
       buildDemo();
       updateDemo(titleT);

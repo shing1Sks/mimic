@@ -60,17 +60,27 @@
         <button class="mi" data-act="journal"><b>Field Guide</b><small id="journalSub">0 of 15 species</small></button>
         <button class="mi" data-act="settings"><b>Settings</b><small>sound, hand</small></button>
       </div>
+      <button class="mi minor" data-act="howto"><b>How to play</b></button>
     </div>
     <div class="t-connect">
-      <div class="ctrl" id="titleCtrl"><i></i><span>No phone yet</span><small>Open Mimic, pick Wand (or Grip), pair over Bluetooth.</small></div>
+      <div class="ctrl" id="titleCtrl"><i></i><span>No phone yet</span><small>Scan the code with your phone, or click DIVE to play with the mouse.</small></div>
       <div class="t-connect-row">
-        <div class="mimic-scan" data-mimic-join="wand" data-compact data-players="4" data-label="No app? Scan to play"></div>
-        <button class="rumble" id="rumbleBtn" data-act="rumble">Vibration off: click to set up</button>
+        <button class="rumble hidden" id="rumbleBtn" data-act="rumble">Vibration off: click to set up</button>
       </div>
     </div>
   </div>
-  <div class="t-right panel">
-    <h3>How to fish</h3>
+  <div class="t-right">
+    <div class="t-scan" id="t-scan" data-mimic-join="wand" data-card="stack" data-players="4"
+         data-step="Hold it like a rod handle, screen up"
+         data-ready="Press <b>A</b> on your phone to dive, or point at a button and press <b>A</b>"></div>
+    <div class="t-app hidden" id="t-app">Mimic app on Android? Pair it over Bluetooth and pick <b>Wand</b>.</div>
+  </div>
+</section>
+
+<!-- ============ HOW TO PLAY ============ -->
+<section id="howto" class="screen hidden">
+  <div class="panel howto-panel">
+    <h2>How to fish</h2>
     <ol class="howto">
       <li><svg viewBox="0 0 24 24"><path d="M5 20L17 4"/><path d="M17 4c3 4 4 9 2 14"/><circle cx="19" cy="19" r="1.6"/></svg><div><b>Cast</b><span id="howCast">Hold A, swing back, snap the rod forward and let go. Harder goes further.</span></div></li>
       <li><svg viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20c3-2 5-2 8 0s5 2 8 0"/></svg><div><b>Steer</b><span id="howSteer">Under water the rod is a joystick: tip down dives, turn to bank, level hovers. Hold A to reel up.</span></div></li>
@@ -79,6 +89,7 @@
       <li><svg viewBox="0 0 24 24"><circle cx="9" cy="12" r="3"/><path d="M14 12c2-4 6-5 8-4-1 2-1 6 0 8-2 1-6 0-8-4z"/></svg><div><b>Eat or be eaten</b><span>Big fish swallow what you hook, and then they are on your line.</span></div></li>
     </ol>
     <div class="keys" id="keys"></div>
+    <div class="row-btns single"><button class="nav primary" data-act="title">Got it</button></div>
   </div>
 </section>
 
@@ -98,7 +109,8 @@
       <button class="nav" data-act="title">Back</button>
     </div>
   </div>
-  <div class="lobby-join panel"><div data-mimic-join="wand" data-size="112" data-players="4" data-label="Scan to join"></div><p>No app? Any phone browser works. Pick <b>Wand</b>.</p></div>
+  <div class="lobby-join" id="lobbyJoin" data-mimic-join="wand" data-card="stack" data-players="4" data-kicker="Dock Party" data-title="Scan to join"
+       data-step="Press A to grab a spot" data-ready="Press <b>A</b> on each phone to grab a spot"></div>
 </section>
 
 <!-- ============ ALIGN (solo) ============ -->
@@ -147,6 +159,7 @@
 <section id="pause" class="screen hidden">
   <div class="panel list-panel">
     <h2>Paused</h2>
+    <p class="pause-why hidden" id="pauseWhy"></p>
     <button class="nav primary" data-act="resume">Resume</button>
     <button class="nav" data-act="restart">Restart</button>
     <button class="nav" data-act="shop">Tackle box</button>

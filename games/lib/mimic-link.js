@@ -391,6 +391,7 @@
   const publicPeer = p => ({
     id: p.id, name: p.name, mode: p.mode, index: p.index, player: p.n, connected: !!(p.joined && p.open), guest: p.guest || null,
     live: !!(p.joined && p.open && p.ts && now() - p.ts < 2500),
+    started: !!p.liveOnce,   // it has sent before: not live now means its page closed or its screen went off
     rttMs: p.rttMs === null ? null : Math.round(p.rttMs * 10) / 10,
     latencyMs: p.latencyMs === null ? null : Math.round(p.latencyMs * 10) / 10, hz: p.hz,
   });
@@ -747,15 +748,16 @@
         <div class="cs"><i></i>Waiting for a phone…</div>
         <div class="cf">No app to install · iPhone and Android</div>`;
     } else {
-      const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' + lat(p) : 'tap START on the phone'}</small></li>`);
+      const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' + lat(p) : p.started ? 'phone stopped: wake it, or scan again' : 'tap START on the phone'}</small></li>`);
       const ready = live.length ? el.getAttribute('data-ready') : '';
       body = `<div class="ck">${live.length ? (live.length > 1 ? live.length + ' phones ready' : 'Phone ready') : 'Phone found'}</div>
         <ul>${rows.join('')}</ul>
         ${ready ? `<div class="cr">${ready}</div>` : ''}
-        ${list.length < want ? `<div class="cf">Another player? Scan the code with a second phone.</div>` : ''}`;
+        ${live.length < want ? `<div class="cf">${list.some(p => !p.live) ? 'Scan the code to join (again).' : 'Another player? Scan the code with a second phone.'}</div>` : ''}`;
     }
     const html = `<div class="mml-card${on ? ' on' : ''}${el.getAttribute('data-card') === 'stack' ? ' stack' : ''}">` +
-      `<button class="cq" type="button" title="Show a bigger code"${on && list.length >= want ? ' hidden' : ''}>${qrSvg(u)}</button><div class="ct">${body}</div></div>`;
+      // the code stays until every seat plays: a phone whose page closed lingers here for a while
+      `<button class="cq" type="button" title="Show a bigger code"${on && live.length >= want ? ' hidden' : ''}>${qrSvg(u)}</button><div class="ct">${body}</div></div>`;
     if (el.__card !== html) { el.__card = html; el.innerHTML = html; }
   }
   function renderCards() { if (doc) doc.querySelectorAll('[data-mimic-join][data-card]').forEach(el => { if (!el.hidden && relayUp()) renderCard(el); }); }

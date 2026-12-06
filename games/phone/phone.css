@@ -127,6 +127,18 @@ body[data-mode="pad"] #ctl { padding: 0; }
 .lookfor { margin: -6px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(242, 184, 102, .07); border: 1px solid rgba(242, 184, 102, .28); font-size: 13.5px; color: var(--dim); }
 .lookfor b { color: var(--text); }
 
+/* a phone held sideways (a Pad game): the hero in two columns, START in view without scrolling */
+@media (orientation: landscape) and (max-height: 520px) {
+  #home { max-width: 860px; gap: 10px; padding-top: calc(10px + var(--safe-t)); }
+  .brand { display: none; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; row-gap: 10px; padding: 16px 18px; }
+  .hero > .h-k, .hero > h1, .hero > .h-hold { grid-column: 1; }
+  .hero > .go { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .hero > .problem, .hero > .others { grid-column: 1 / -1; }
+  .hero h1 { font-size: 22px; margin: 0; }
+  .foot { display: none; }
+}
+
 /* controller: the game's live hint ("You're batting: swing as it arrives") */
 .hintline { margin: 0; padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.35;
   background: color-mix(in srgb, var(--game) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--game) 40%, var(--line)); color: var(--text); }

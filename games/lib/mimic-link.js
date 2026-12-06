@@ -18,13 +18,25 @@
  *   <div data-mimic-join="grip"></div>            mode: wand | grip | pad | '' (phone picks)
  *   <div data-mimic-join="pad" data-size="96"></div>
  *   <div data-mimic-join data-compact></div>      a small "Scan to play" chip that opens the panel
+ *   <div data-mimic-join="grip" data-card data-players="2" data-step="Hold it like a bat handle"
+ *        data-ready="Point at PLAY and press HOLD"></div>
+ *                                                 the big "scan to play" card for a title screen:
+ *                                                 QR, three steps, then who is connected (live).
+ *                                                 data-card="stack" puts the text under the QR.
+ *                                                 Accent: the CSS variable --mml-acc on the element.
  *
  * API (window.MimicLink):
  *   showQR(container?, mode?)  the QR panel inside container, or as a floating panel
  *   hideQR()                   close the floating panel
- *   phones()                   [{ id, name, mode, index, connected, rttMs, latencyMs, hz }]
+ *   phones()                   [{ id, name, mode, index, connected, live, rttMs, latencyMs, hz }]
+ *                              live: the phone is sending (its player tapped START on it)
  *   rumble(gamepadIndex, strength 0..1, ms, pattern 0..3)  vibrate that browser phone (Android
  *                              only: iOS Safari has no vibration)
+ *   game({ name, how, accent, labels })  what the phone shows: the game's name, how to hold the
+ *                              phone, its colour, and labels for its keys ({ a: 'HOLD · bowl' ...})
+ *                              (labels show on the Grip layout only; Wand and Pad keep their captions)
+ *   hint(gamepadIndex | null, text)  a line on that phone's screen (null: every phone), e.g.
+ *                              "You're batting: swing as it arrives". '' clears it.
  *   on('join' | 'leave' | 'change', fn)
  *   url(mode?)                 the phone URL the QR encodes
  * MimicController#rumble() reaches browser phones too (wrapped here; mimic.js is not changed),
@@ -185,6 +197,9 @@
     sset('mimic.link.active', '1');
     signal = new (P().Signal)(cfg.signal, room, 'host', onSignal, { wait: 8000 });
     if (!cfg.ice && P().iceServers) P().iceServers(cfg.signal);   // fetch TURN credentials now, so the first phone does not wait for them
+    // the browser's first RTCPeerConnection sets up its whole network stack (slow on some PCs): do it
+    // now, not while the first phone waits for its answer
+    try { if (typeof RTCPeerConnection !== 'undefined') new RTCPeerConnection().close(); } catch (e) { /* no WebRTC */ }
     signal.start();
   }
 
@@ -228,7 +243,8 @@
       sid: d.sid, mode: d.mode === 'pad' || d.mode === 'grip' ? d.mode : 'wand', name: String(d.name || 'Phone').slice(0, 24),
       pc: new RTCPeerConnection({ iceServers: ice }), iceQ: [], ctl: null, motion: null, open: false,
       axes: [0, 0, 0, 0, 0, 0], buttons: 0, pad: {}, ts: 0, lastSeq: 0, stampT: 0, hist: [], tl: P().createTimeline(),
-      rttMs: null, offset: null, bestRtt: Infinity, latencyMs: null, hz: 0, _cnt: 0, _cntT: now(), t0: now(),
+      rttMs: null, offset: null, bestRtt: Infinity, latencyMs: null, hz: 0, _cnt: 0, _cntT: now(), t0: now(), pongT: 0,
+      liveOnce: false, ready: false,   // a renegotiating phone goes live (and closes the panel) again
     });
     p.label = '';
     const k = id + ':' + d.sid;
@@ -261,7 +277,7 @@
     }
     if (ch.label !== 'ctl') return;
     p.ctl = ch;
-    ch.onopen = () => { p.open = true; ping(p); };
+    ch.onopen = () => { p.open = true; p.pongT = now(); ping(p); };   // silence counts from the open link, not the offer
     if (ch.readyState === 'open') { p.open = true; ping(p); }
     ch.onclose = () => { if (p.sid === sid) drop(p); };
     ch.onmessage = e => {
@@ -277,12 +293,15 @@
         // a phone that came through a friend's room page (mimic-room.js): that player is far away
         if (typeof m.guest === 'string' && P().SAFE_ID.test(m.guest)) p.guest = m.guest;
         // the lowest player number no joined phone holds: failed attempts and phones that left don't count
-        if (!p.joined) { p.n = freePlayerNumber(p); p.joined = true; getGamepads(); padEvent('gamepadconnected', p); emit('join', publicPeer(p)); if (phones().length >= panelPlayers) closeSoon(1800); }
+        if (!p.joined) { p.n = freePlayerNumber(p); p.joined = true; getGamepads(); padEvent('gamepadconnected', p); emit('join', publicPeer(p)); }
         else if (changed) { getGamepads(); padEvent('gamepadconnected', p); }
-        ch.send(JSON.stringify({ t: 'welcome', player: p.n, index: p.index }));
+        ch.send(JSON.stringify({ t: 'welcome', player: p.n, index: p.index, game: gameInfo() }));
+        if (p.hint == null) p.hint = hintAll;
+        if (p.hint) ch.send(JSON.stringify({ t: 'hint', s: p.hint }));
         emit('change', phones());
         renderAll();
       } else if (m.t === 'pong' && typeof m.pc === 'number') {
+        p.pongT = now();
         const rtt = now() - m.pc;
         p.rttMs = p.rttMs === null ? rtt : p.rttMs * 0.7 + rtt * 0.3;
         if (typeof m.ph === 'number' && rtt <= p.bestRtt * 1.5 + 2) {
@@ -299,8 +318,13 @@
   const now = () => (global.performance ? performance.now() : Date.now());
   const timeOrigin = () => (global.performance && performance.timeOrigin) || 0;
 
+  // a phone that stops answering (its tab was killed without a goodbye, the browser was swiped away)
+  // is dropped after this long, instead of the ~30 s the link takes to fail: a rescan then takes the
+  // player's place at once. A phone that was only asleep reconnects by itself when it wakes.
+  const SILENT_MS = 8000;
   function ping(p) {
     if (!p.ctl || p.ctl.readyState !== 'open') return;
+    if (now() - (p.pongT || p.t0) > SILENT_MS) { drop(p); return; }
     p.ctl.send(JSON.stringify({ t: 'ping', pc: now(), rtt: p.rttMs === null ? undefined : Math.round(p.rttMs) }));
     clearTimeout(p.pingT);
     p.pingT = setTimeout(() => ping(p), p.bestRtt === Infinity || (now() - p.t0) < 5000 ? 250 : 1000);
@@ -313,6 +337,13 @@
     if ((d.kind === P().KIND.PAD) !== (p.mode === 'pad')) return;
     p.lastSeq = d.seq;
     p.ts = now();
+    // the first packet: the player tapped START on the phone (it sends nothing before), so it plays now
+    if (!p.liveOnce) {
+      p.liveOnce = true;
+      emit('change', phones());
+      renderAll();
+      if (panelOpen() && phones().filter(x => x.live).length >= panelPlayers) closeSoon(1800);
+    }
     // on the page's clock at capture (once the clock offset is known), else at arrival
     p.stampT = p.offset !== null ? p.tl.stamp(d.t - p.offset - timeOrigin(), p.ts) : p.ts;
     // recorded sessions keep every packet's phone time, arrival and stamp: the timeline can be redone offline
@@ -367,10 +398,44 @@
 
   const publicPeer = p => ({
     id: p.id, name: p.name, mode: p.mode, index: p.index, player: p.n, connected: !!(p.joined && p.open), guest: p.guest || null,
+    live: !!(p.joined && p.open && p.ts && now() - p.ts < 2500),
+    started: !!p.liveOnce,   // it has sent before: not live now means its page closed or its screen went off
     rttMs: p.rttMs === null ? null : Math.round(p.rttMs * 10) / 10,
     latencyMs: p.latencyMs === null ? null : Math.round(p.latencyMs * 10) / 10, hz: p.hz,
   });
   const phones = () => Array.from(peers.values()).filter(p => p.joined).map(publicPeer);
+
+  // ------------------------------------------------------------------ what the phone shows
+  // the game's name, how to hold the phone, its colour and its key labels go to every phone in the
+  // welcome; a hint is one line on one phone's screen ("You're batting: swing as it arrives")
+  let game = {};
+  function gameInfo() {
+    const o = {
+      name: String(game.name || (doc && doc.title) || '').slice(0, 60),
+      how: game.how ? String(game.how).slice(0, 160) : undefined,
+      accent: /^#[0-9a-f]{3,8}$/i.test(game.accent || '') ? game.accent : undefined,
+    };
+    if (game.labels && typeof game.labels === 'object') {
+      o.labels = {};
+      for (const k of Object.keys(game.labels).slice(0, 16)) if (/^[a-z0-9]{1,8}$/.test(k)) o.labels[k] = String(game.labels[k]).slice(0, 60);
+    }
+    return o;
+  }
+  function setGame(o) {
+    game = Object.assign({}, game, o || {});
+    const msg = JSON.stringify({ t: 'game', game: gameInfo() });
+    for (const p of peers.values()) if (p.joined && p.ctl && p.ctl.readyState === 'open') p.ctl.send(msg);
+  }
+  let hintAll = '';   // the last line for every phone: a phone that joins later gets it too
+  function hint(index, text) {
+    text = String(text == null ? '' : text).replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (index === null || index === undefined) hintAll = text;
+    for (const p of peers.values()) {
+      if (!p.joined || (index !== null && index !== undefined && p.index !== index) || p.hint === text) continue;
+      p.hint = text;
+      if (p.ctl && p.ctl.readyState === 'open') p.ctl.send(JSON.stringify({ t: 'hint', s: text }));
+    }
+  }
 
   // ------------------------------------------------------------------ phone URL
   function fetchInfo() {
@@ -415,6 +480,7 @@
   const C = { bg: '#0A0B0D', panel: '#17191E', raised: '#22252C', line: '#2C3038', text: '#E8EAEE', dim: '#8A909C', acc: '#5EE6D0', good: '#6FD39A', warn: '#F2B866' };
   const APP_URL = 'https://mimic.shing.in/download/';   // the Android app: Bluetooth, the smoothest way to play
   const MODE_ACC = { wand: '#FFB454', grip: '#FF6B4A', pad: '#A68BFF', '': C.acc };
+  const SOUND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>';
   const PHONE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const qrCache = new Map();
@@ -433,33 +499,41 @@
   .mml-btn.hide{display:none}
   .mml-scrim{position:fixed;inset:0;z-index:2147483001;background:rgba(5,6,8,.55);display:flex;align-items:center;justify-content:center;padding:16px}
   .mml-scrim.hide{display:none}
-  .mml-panel{background:${C.panel};border:1px solid ${C.line};border-radius:18px;padding:clamp(14px,2.6vh,20px) 20px;width:min(360px,100%);box-shadow:0 20px 60px rgba(0,0,0,.5);color:${C.text};font:14px/1.45 system-ui,sans-serif;position:relative}
-  .mml-panel h3{margin:0 0 2px;font-size:17px;font-weight:650;letter-spacing:.01em}
-  .mml-sub{color:${C.dim};font-size:13px;margin:0 0 clamp(8px,1.8vh,14px)}
-  .mml-qr{background:#fff;border-radius:12px;padding:8px;width:clamp(150px,30vh,220px);height:clamp(150px,30vh,220px);margin:0 auto;display:block;box-sizing:border-box}
+  .mml-panel{background:${C.panel};border:1px solid ${C.line};border-radius:20px;padding:clamp(14px,2.6vh,22px) 22px;width:min(380px,100%);box-shadow:0 24px 70px rgba(0,0,0,.55);color:${C.text};font:14px/1.45 system-ui,sans-serif;position:relative;box-sizing:border-box;max-height:calc(100vh - 32px);overflow:auto}
+  .mml-head{display:flex;gap:12px;align-items:flex-start;margin:0 26px clamp(10px,2vh,16px) 0}
+  .mml-head svg{width:22px;height:22px;flex:none;margin-top:2px;color:${C.acc}}
+  .mml-panel h3{margin:0;font-size:17px;font-weight:650;letter-spacing:.01em;line-height:1.25}
+  .mml-sub{color:${C.dim};font-size:13px;margin:3px 0 0}
+  .mml-qr{background:#fff;border-radius:14px;padding:10px;width:clamp(170px,34vh,250px);height:clamp(170px,34vh,250px);margin:0 auto;display:block;box-sizing:border-box;box-shadow:0 0 0 4px rgba(94,230,208,.18)}
   .mml-qr svg{width:100%;height:100%;display:block}
+  .mml-steps{list-style:none;margin:clamp(10px,2vh,16px) 0 0;padding:0;display:flex;justify-content:center;gap:14px;font-size:12.5px;color:${C.dim};flex-wrap:wrap}
+  .mml-steps li{display:flex;align-items:center;gap:6px;white-space:nowrap}
+  .mml-steps li b:first-child{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:${C.raised};color:${C.text};font-size:11px}
+  .mml-steps b{color:${C.text}}
   .mml-modes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:clamp(8px,1.8vh,14px) 0 4px}
   .mml-modes button{all:unset;cursor:pointer;padding:5px 0;text-align:center;border-radius:999px;border:1px solid ${C.line};color:${C.dim};font-size:12px;font-weight:600;letter-spacing:.04em}
   .mml-modes button.on{color:${C.bg};background:var(--a);border-color:var(--a)}
-  .mml-url{font:12px/1.4 ui-monospace,Consolas,monospace;color:${C.dim};word-break:break-all;text-align:center;margin:clamp(6px,1.2vh,10px) 0 0;user-select:all}
-  .mml-list{margin:14px 0 0;padding:0;list-style:none;display:grid;gap:6px}
-  .mml-list li{display:flex;justify-content:space-between;gap:8px;background:${C.raised};border-radius:10px;padding:8px 10px;font-size:13px}
-  .mml-list .m{color:var(--a);font-weight:600}
+  .mml-list{margin:clamp(10px,2vh,14px) 0 0;padding:0;list-style:none;display:grid;gap:6px}
+  .mml-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;background:${C.raised};border-radius:10px;padding:8px 10px;font-size:13px}
+  .mml-list li > span:first-child{display:flex;align-items:center;gap:8px;font-weight:600}
+  .mml-list li i{width:8px;height:8px;border-radius:50%;background:${C.warn};flex:none}
+  .mml-list li.live i{background:${C.good};box-shadow:0 0 8px ${C.good}}
   .mml-list .s{color:${C.dim};font-variant-numeric:tabular-nums}
+  .mml-list .s b{color:${C.text}}
   .mml-list li.empty{background:transparent;border:1px dashed ${C.line};color:${C.dim}}
-  .mml-list .ok{color:#7be08a;font-weight:700}
-  .mml-count{margin:14px 0 -6px;font-size:12px;letter-spacing:.06em;color:${C.dim}}
-  .mml-app{display:block;margin:0 0 clamp(8px,1.8vh,14px);padding:9px 12px;border-radius:10px;background:rgba(94,230,208,.08);border:1px solid rgba(94,230,208,.3);color:${C.text};font-size:12.5px;line-height:1.45;text-align:left}
-  .mml-app b{color:${C.acc}}
-  .mml-app a{color:${C.acc};font-weight:700;text-decoration:none;white-space:nowrap}
-  .mml-app a:hover{text-decoration:underline}
-  .mml-app small{display:block;color:${C.dim};font-size:11.5px;margin-top:2px}
+  .mml-list li.empty i{background:transparent;border:1px solid ${C.dim};width:6px;height:6px}
+  .mml-list .ok{color:#7be08a !important;font-weight:700}
   .mml-tip{margin:clamp(8px,1.8vh,14px) 0 0;padding:8px 12px;border-radius:10px;background:rgba(242,184,102,.08);border:1px solid rgba(242,184,102,.25);color:${C.text};font-size:12.5px}
   .mml-tip b{color:${C.warn}} .mml-tip code{font:12px ui-monospace,Consolas,monospace;color:${C.text};background:rgba(255,255,255,.06);padding:1px 4px;border-radius:4px;word-break:break-all}
   .mml-x{all:unset;position:absolute;right:12px;top:10px;cursor:pointer;color:${C.dim};font-size:22px;line-height:1;padding:4px 8px;border-radius:8px}
   .mml-x:hover{color:${C.text};background:${C.raised}}
-  .mml-foot{color:${C.dim};font-size:12px;margin:clamp(6px,1.4vh,12px) 0 0;text-align:center}
-  @media (max-height:640px){.mml-foot{display:none}}
+  .mml-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;color:${C.dim};font-size:12px;margin:clamp(10px,1.8vh,14px) 0 0}
+  .mml-copy{all:unset;cursor:pointer;padding:5px 11px;border-radius:999px;border:1px solid ${C.line};color:${C.text};font-size:12px;font-weight:600}
+  .mml-copy:hover,.mml-copy:focus-visible{border-color:${C.acc}}
+  .mml-app{margin:8px 0 0;color:${C.dim};font-size:11.5px;text-align:left}
+  .mml-app a{color:${C.acc};text-decoration:none;font-weight:600}
+  .mml-app a:hover{text-decoration:underline}
+  @media (max-height:640px){.mml-app{display:none}}
   `;
   const JOIN_CSS = `
   .mml-join{display:inline-flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;font:600 12px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;color:inherit;text-align:center}
@@ -470,6 +544,37 @@
   .mml-chip{all:unset;display:inline-flex;align-items:center;gap:7px;cursor:pointer;padding:7px 13px 7px 11px;border-radius:999px;border:1px solid rgba(255,255,255,.22);
     background:rgba(10,11,13,.45);color:inherit;font:600 12px/1 system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase}
   .mml-chip:hover,.mml-chip:focus-visible{border-color:${C.acc};color:#fff}
+  .mml-card{--a:var(--mml-acc,${C.acc});display:flex;gap:clamp(14px,1.6vw,22px);align-items:center;padding:clamp(14px,2.2vh,20px);border-radius:18px;box-sizing:border-box;
+    background:linear-gradient(160deg,rgba(18,20,26,.86),rgba(10,11,14,.78));border:1px solid rgba(255,255,255,.1);box-shadow:0 18px 50px rgba(0,0,0,.45);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#EEF0F4;text-align:left;font:14px/1.4 inherit}
+  .mml-card.stack{flex-direction:column;text-align:center}
+  .mml-card .cq{all:unset;flex:none;cursor:zoom-in;background:#fff;border-radius:14px;padding:9px;box-sizing:border-box;width:var(--mml-q,clamp(150px,24vh,220px));height:var(--mml-q,clamp(150px,24vh,220px));
+    box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 35%,transparent),0 0 36px color-mix(in srgb,var(--a) 25%,transparent);transition:width .35s,height .35s,box-shadow .2s}
+  .mml-card .cq:hover,.mml-card .cq:focus-visible{box-shadow:0 0 0 4px var(--a),0 0 40px color-mix(in srgb,var(--a) 45%,transparent)}
+  .mml-card .cq svg{display:block;width:100%;height:100%}
+  .mml-card .cq[hidden]{display:none}
+  .mml-card.on .cq{width:var(--mml-q-on,clamp(84px,12vh,112px));height:var(--mml-q-on,clamp(84px,12vh,112px));box-shadow:0 0 0 3px rgba(255,255,255,.12)}
+  .mml-card .ct{min-width:0;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,10px)}
+  .mml-card .ck{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}
+  .mml-card .ch{font-size:clamp(20px,2.6vh,26px);font-weight:800;letter-spacing:.01em;line-height:1.1}
+  .mml-card ol{list-style:none;margin:0;padding:0;display:grid;gap:clamp(4px,.9vh,8px);font-size:clamp(13px,1.6vh,15px)}
+  .mml-card ol li{display:flex;align-items:center;gap:10px}
+  .mml-card ol li > b:first-child{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:color-mix(in srgb,var(--a) 22%,transparent);color:var(--a);font-size:12px}
+  .mml-card ol li.done > b:first-child{background:#6FD39A;color:#0A0B0D}
+  .mml-card ol li.done{color:rgba(238,240,244,.55)}
+  .mml-card ol b{color:#fff}
+  .mml-card ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .mml-card ul li{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650}
+  .mml-card ul li i{width:9px;height:9px;border-radius:50%;background:#F2B866;flex:none;animation:mml-pulse 1.1s ease-in-out infinite}
+  .mml-card ul li.live i{background:#6FD39A;box-shadow:0 0 10px #6FD39A;animation:none}
+  .mml-card ul li small{font-weight:500;opacity:.6;font-size:12px;font-variant-numeric:tabular-nums}
+  .mml-card .cs{font-size:13px;opacity:.75;display:flex;align-items:center;gap:8px}
+  .mml-card .cs i{width:8px;height:8px;border-radius:50%;background:#F2B866;flex:none;animation:mml-pulse 1.1s ease-in-out infinite}
+  .mml-card .cr{font-size:clamp(13px,1.6vh,15px);color:#fff;background:color-mix(in srgb,var(--a) 16%,transparent);border:1px solid color-mix(in srgb,var(--a) 45%,transparent);padding:7px 11px;border-radius:10px}
+  .mml-card .cf{font-size:11.5px;opacity:.55}
+  .mml-card .cm{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#FFB08A}
+  .mml-card.stack ol li,.mml-card.stack ul li,.mml-card.stack .cs{justify-content:center}
+  @keyframes mml-pulse{50%{opacity:.35}}
   `;
 
   let shadow = null, btnEl = null, scrim = null, panelMode = null, inlineHosts = [], hasJoin = false;
@@ -509,8 +614,9 @@
 
   function panelHtml(mode, closable) {
     const u = url(mode), list = phones();
-    const modeBtns = [['', 'Any'], ['grip', 'Grip'], ['wand', 'Wand'], ['pad', 'Pad']]
-      .map(([m, l]) => `<button data-m="${m}" class="${m === (mode || '') ? 'on' : ''}" style="--a:${MODE_ACC[m]}">${l}</button>`).join('');
+    // a game that asked for a mode keeps it: the chooser is for pages that let the phone pick
+    const modeBtns = !mode || panelPick ? `<div class="mml-modes">${[['', 'Any'], ['grip', 'Grip'], ['wand', 'Wand'], ['pad', 'Pad']]
+      .map(([m, l]) => `<button data-m="${m}" class="${m === (mode || '') ? 'on' : ''}" style="--a:${MODE_ACC[m]}">${l}</button>`).join('')}</div>` : '';
     let tip = '';
     if (info && info.public && phoneBase().startsWith(info.public)) {
       tip = `<div class="mml-tip"><b>Online test link:</b> works from any network. If the phone shows a tunnel warning page, tap <b>Visit Site</b> once.</div>`;
@@ -521,33 +627,39 @@
         <code>adb reverse tcp:${(httpPage && location.port) || 8765} tcp:${(httpPage && location.port) || 8765}</code> and open
         <code>${esc(usbUrl(mode))}</code>.${info && !info.lan_bound ? ' Wi-Fi scan needs the server started with <code>--lan</code>.' : ''}</div>`;
     }
+    const pl = Math.max(1, closable ? panelPlayers : 1);
     return `${closable ? '<button class="mml-x" aria-label="Close">×</button>' : ''}
-      <h3>Play with your phone</h3>
-      <p class="mml-sub">Scan with the camera. No app needed. Each phone is a player.</p>
-      <div class="mml-app"><b>Smoothest on Android: the Mimic app.</b> It connects over Bluetooth, perfectly in sync. <a href="${APP_URL}" target="_blank" rel="noopener">Get the app →</a><small>Playing in the browser? Keep the phone on the same Wi-Fi as this PC.</small></div>
+      <div class="mml-head">${PHONE_ICON}<div><h3>Scan with your phone camera</h3>
+      <p class="mml-sub">Your phone becomes the controller. Nothing to install.</p></div></div>
       <div class="mml-qr">${qrSvg(u)}</div>
-      <div class="mml-modes">${modeBtns}</div>
-      <div class="mml-url">${esc(u)}</div>
+      <ol class="mml-steps"><li><b>1</b>Scan the code</li><li><b>2</b>Tap <b>START</b> on the phone</li><li><b>3</b>Play</li></ol>
+      ${modeBtns}
       ${slotsHtml(list, closable)}
       ${tip}
-      <p class="mml-foot">App phones and browser phones play together.</p>`;
+      <div class="mml-foot"><button class="mml-copy" type="button">Copy link</button><span>${pl > 1 ? `Up to ${pl} phones · ` : ''}iPhone and Android</span></div>
+      <p class="mml-app">Android? The <a href="${APP_URL}" target="_blank" rel="noopener">Mimic app</a> plays over Bluetooth too.</p>`;
   }
-  /** Joined phones as player rows; in a lobby (panelPlayers > 1) empty seats wait and each phone presses to be ready. */
+  /** Joined phones as player rows; in a lobby (panelPlayers > 1) empty seats wait for a scan. */
   function slotsHtml(list, floating) {
     const want = floating ? panelPlayers : 1;
     if (!list.length && want <= 1) return '';
-    const lat = p => (p.latencyMs !== null ? Math.max(0, Math.round(p.latencyMs)) + ' ms' : p.rttMs !== null ? Math.round(p.rttMs / 2) + ' ms' : '…');
-    const ready = p => { const x = peers.get(p.id); return !!(x && x.ready); };
-    const rows = list.map(p => `<li style="--a:${MODE_ACC[p.mode]}"><span>Player ${p.player} <span class="m">${p.mode.toUpperCase()}</span></span>` +
-      `<span class="s">${want > 1 ? (ready(p) ? '<b class="ok">READY</b> · ' : 'press any button · ') : ''}${lat(p)}</span></li>`);
-    for (let i = list.length; i < want; i++) rows.push(`<li class="empty"><span>Player ${i + 1}</span><span class="s">scan to join…</span></li>`);
-    const head = want > 1 ? `<div class="mml-count">${list.length} of ${want} in · press any button when ready</div>` : '';
-    return `${head}<ul class="mml-list">${rows.join('')}</ul>`;
+    const lat = p => (p.latencyMs !== null ? Math.max(0, Math.round(p.latencyMs)) + ' ms' : p.rttMs !== null ? Math.round(p.rttMs / 2) + ' ms' : '');
+    const rows = list.map(p => `<li style="--a:${MODE_ACC[p.mode]}" class="${p.live ? 'live' : ''}"><span><i></i>Player ${p.player}</span>` +
+      `<span class="s">${p.live ? '<b class="ok">READY</b>' + (lat(p) ? ' · ' + lat(p) : '') : 'tap <b>START</b> on the phone'}</span></li>`);
+    for (let i = list.length; i < want; i++) rows.push(`<li class="empty"><span><i></i>Player ${i + 1}</span><span class="s">scan to join</span></li>`);
+    return `<ul class="mml-list">${rows.join('')}</ul>`;
   }
   function wirePanel(el, mode, closable, rerender) {
-    el.querySelectorAll('.mml-modes button').forEach(b => b.addEventListener('click', () => rerender(b.dataset.m)));
+    el.querySelectorAll('.mml-modes button').forEach(b => b.addEventListener('click', () => { panelPick = true; rerender(b.dataset.m); }));
     const x = el.querySelector('.mml-x'); if (x) x.addEventListener('click', hideQR);
+    const c = el.querySelector('.mml-copy');
+    if (c) c.addEventListener('click', () => copyText(url(mode)).then(ok => { c.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => { c.textContent = 'Copy link'; }, 1500); }));
   }
+  function copyText(t) {
+    if (nav.clipboard && nav.clipboard.writeText) return nav.clipboard.writeText(t).then(() => true, () => false);
+    return Promise.resolve(false);
+  }
+  let panelPick = false;   // the player picked a mode in the panel: keep showing the chooser
 
   function showQR(container, mode, players) {
     return ready.then(() => {
@@ -563,6 +675,7 @@
         return;
       }
       panelMode = mode;
+      panelPick = false;
       panelPlayers = Math.max(1, Math.min(8, players | 0 || 1));
       for (const q of peers.values()) q.ready = false;
       renderFloating();
@@ -604,7 +717,10 @@
     const u = url(mode);
     if (el.__mml === u + (el.hasAttribute('data-compact') ? 'c' : '')) return;
     el.__mml = u + (el.hasAttribute('data-compact') ? 'c' : '');
-    if (el.hasAttribute('data-compact')) {
+    if (el.hasAttribute('data-card')) {
+      el.__mml = null;   // a card refreshes with the phones (renderCards), not only when the link changes
+      renderCard(el);
+    } else if (el.hasAttribute('data-compact')) {
       el.innerHTML = `<button class="mml-chip" type="button">${PHONE_ICON}<span>${esc(el.getAttribute('data-label') || 'Scan to play')}</span></button>`;
     } else {
       const size = Math.max(64, Math.min(320, parseInt(el.getAttribute('data-size'), 10) || 112));
@@ -613,10 +729,55 @@
     }
     if (!el.__mmlClick) {
       el.__mmlClick = true;
-      el.addEventListener('click', e => { e.stopPropagation(); showQR(null, el.getAttribute('data-mimic-join') || '', parseInt(el.getAttribute('data-players'), 10) || 1); });
+      el.addEventListener('click', e => {
+        if (el.hasAttribute('data-card') && !(e.target.closest && e.target.closest('.cq'))) return;
+        e.stopPropagation(); showQR(null, el.getAttribute('data-mimic-join') || '', parseInt(el.getAttribute('data-players'), 10) || 1);
+      });
       ['mousedown', 'mouseup', 'pointerdown', 'pointerup'].forEach(t => el.addEventListener(t, e => e.stopPropagation()));
     }
   }
+  /**
+   * The title-screen card: a big QR and three steps; once phones come in, who is in (a pulsing dot
+   * until the player taps START on the phone, green once it plays), the page's own "what next" line,
+   * and a smaller QR for the next player while seats are left.
+   */
+  function renderCard(el) {
+    const mode = el.getAttribute('data-mimic-join') || '';
+    const u = url(mode), want = Math.max(1, parseInt(el.getAttribute('data-players'), 10) || 1);
+    const list = phones().filter(p => !p.guest);
+    const live = list.filter(p => p.live);
+    const on = list.length > 0;
+    let body;
+    if (!on) {
+      body = `<div class="ck">${esc(el.getAttribute('data-kicker') || 'Play with your phone')}</div>
+        <div class="ch">${esc(el.getAttribute('data-title') || 'Scan to play')}</div>
+        <ol><li><b>1</b><span>Point your phone camera at the code</span></li>
+        <li><b>2</b><span>Tap <b>START</b> on your phone</span></li>
+        <li><b>3</b><span>${esc(el.getAttribute('data-step') || 'Play')}</span></li></ol>
+        <div class="cs"><i></i>Waiting for a phone…</div>
+        <div class="cf">No app to install · iPhone and Android</div>`;
+    } else {
+      const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' : p.started ? 'phone stopped: wake it, or scan again' : 'tap START on the phone'}</small></li>`);
+      const ready = live.length ? el.getAttribute('data-ready') : '';
+      // Chrome starts no sound until this page is clicked or a key pressed, and a phone press doesn't
+      // count: a phone-only player would play in silence (no commentary, no music)
+      const ua = nav.userActivation;
+      const mute = live.length && ua && !ua.hasBeenActive && !el.hasAttribute('data-no-sound-note');
+      body = `<div class="ck">${live.length ? (live.length > 1 ? live.length + ' phones ready' : 'Phone ready') : 'Phone found'}</div>
+        <ul>${rows.join('')}</ul>
+        ${ready ? `<div class="cr">${ready}</div>` : ''}
+        ${mute ? `<div class="cm">${SOUND_ICON}Sound is off until you click this screen once</div>` : ''}
+        ${live.length < want ? `<div class="cf">${list.some(p => !p.live) ? 'Scan the code to join (again).' : 'Another player? Scan the code with a second phone.'}</div>` : ''}`;
+    }
+    const html = `<div class="mml-card${on ? ' on' : ''}${el.getAttribute('data-card') === 'stack' ? ' stack' : ''}">` +
+      // the code stays until every seat plays: a phone whose page closed lingers here for a while
+      `<button class="cq" type="button" title="Show a bigger code"${on && live.length >= want ? ' hidden' : ''}>${qrSvg(u)}</button><div class="ct">${body}</div></div>`;
+    if (el.__card !== html) { el.__card = html; el.innerHTML = html; }
+  }
+  let cardsOn = false;   // boot() turns cards on once qr.js is in, and never on a friend's ?join= page
+  if (doc) doc.addEventListener('pointerdown', () => setTimeout(renderCards, 0), { capture: true, once: true });
+  function renderCards() { if (doc && cardsOn) doc.querySelectorAll('[data-mimic-join][data-card]').forEach(el => { if (!el.hidden && relayUp()) renderCard(el); }); }
+
   function scanJoins(root) {
     const els = (root || doc).querySelectorAll ? (root || doc).querySelectorAll('[data-mimic-join]') : [];
     if (!els.length) return;
@@ -641,21 +802,30 @@
   let uiT = null;
   function renderAll() {
     renderButton();
+    renderCards();
     if (scrim && !scrim.classList.contains('hide')) renderFloating();
     inlineHosts = inlineHosts.filter(h => h.el.isConnected);
     inlineHosts.forEach(renderInline);
   }
   // refresh latency numbers while a panel is open
   function tickUi() {
-    if ((scrim && !scrim.classList.contains('hide')) || inlineHosts.length) renderAll(); else renderButton();
+    if ((scrim && !scrim.classList.contains('hide')) || inlineHosts.length) renderAll(); else { renderButton(); renderCards(); }
     uiT = setTimeout(tickUi, 1000);
   }
 
   function boot() {
     patchMimic();
     // a friend's copy of a game in an online room (?join=<room>, mimic-room.js): it hosts no phones of its own
-    if (typeof location !== 'undefined' && /[?&]join=/.test(location.search)) return;
+    if (typeof location !== 'undefined' && /[?&]join=/.test(location.search)) {
+      // the host's screens mirrored here carry the host's own QR codes: a friend who scanned one would
+      // join as a player at the host's screen. Their phone code comes from the room (mimic-room.js).
+      const st = doc.createElement('style');
+      st.textContent = '[data-mimic-join]{display:none!important}';
+      doc.head.appendChild(st);
+      return;
+    }
     ready.then(() => {
+      cardsOn = true;
       mountRoot();
       // a page reload keeps its room: phones that were connected come back by themselves
       if (sget('mimic.link.active')) startHost();
@@ -680,7 +850,7 @@
   }
 
   global.MimicLink = {
-    ready, showQR, hideQR, phones, rumble, url,
+    ready, showQR, hideQR, phones, rumble, url, hint, game: setGame,
     get room() { return ensureRoomSafe(); },
     on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
     config(o) { Object.assign(cfg, o || {}); qrCache.clear(); renderAll(); },

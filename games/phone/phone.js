@@ -43,6 +43,7 @@
     q: null, ref: null, centreNext: true, lin: { x: 0, y: 0, z: 0 },
     seq: 0, player: null, rtt: null, conn: 'idle',
     sensor: null, sensorT: 0, sent: 0,
+    labels: {},                              // the game's words for its keys (welcome / game message)
   };
 
   // ------------------------------------------------------------------ recording (dev server only)
@@ -103,7 +104,27 @@
     C.signal = new P.Signal(SIG, room, me, onSignal, { wait: 8000 });
     C.signal.start();
     connect();
+    // no game answers this room (closed, or a QR from a video or photo): say so early, not after the retries
+    setTimeout(() => { if (!C.ever && !retired) $('lookfor').classList.remove('hidden'); }, 7000);
   }
+
+  /** The game's name, how to hold the phone, its colour and key labels (mimic-link.js MimicLink.game). */
+  function applyGame(g) {
+    if (g.name) { $('gname').textContent = g.name; document.title = g.name + ' · Mimic'; }
+    if (g.how) $('hhow').textContent = g.how;
+    // the game's colour on the START screen and on the controller's keys
+    if (g.accent && /^#[0-9a-f]{3,8}$/i.test(g.accent)) { document.documentElement.style.setProperty('--game', g.accent); document.body.style.setProperty('--a', g.accent); }
+    S.labels = g.labels && typeof g.labels === 'object' ? g.labels : {};
+    layout();
+  }
+  function showHint(t) {
+    const el = $('hint');
+    t = String(t || '').slice(0, 140);
+    el.textContent = t;
+    el.classList.toggle('hidden', !t);
+  }
+  // the status pill retries at once when the game can't be reached
+  for (const id of ['status', 'cstatus']) $(id).addEventListener('click', () => { if (S.conn === 'bad' && room && !retired) { C.retry = 0; connect(); } });
 
   function setConn(state, text) {
     if (state !== S.conn) rlog({ k: 'conn', state, text });
@@ -138,6 +159,8 @@
     C.ctl.onopen = () => {
       if (C.sid !== sid) return;
       C.retry = 0;
+      C.ever = true;
+      $('lookfor').classList.add('hidden');
       if (tabs) try { tabs.postMessage({ t: 'active', room, sid }); } catch (e) { /* closed */ }
       setConn('ok', 'Connected');
       routeOf(pc).then(r => { if (C.sid === sid) { C.route = r; statusText(); } });
@@ -192,7 +215,7 @@
     clearTimeout(C.timer);
     C.retry++;
     S.player = null;
-    setConn(C.retry > 2 ? 'bad' : 'wait', C.retry > 2 ? 'Can’t reach the game. Keep its page open on the computer; retrying…' : 'Reconnecting…');
+    setConn(C.retry > 2 ? 'bad' : 'wait', C.retry > 2 ? 'Can’t reach the game. Is it still open on the computer? Tap to retry' : 'Reconnecting…');
     C.timer = setTimeout(connect, Math.min(5000, 600 * C.retry));
   }
   function onSignal(m) {
@@ -215,7 +238,9 @@
     if (m.t === 'ping') {
       sendCtl({ t: 'pong', pc: m.pc, ph: nowAbs() });
       if (typeof m.rtt === 'number') { S.rtt = m.rtt; statusText(); }
-    } else if (m.t === 'welcome') { S.player = m.player; statusText(); }
+    } else if (m.t === 'welcome') { S.player = m.player; statusText(); if (m.game) applyGame(m.game); }
+    else if (m.t === 'game' && m.game) applyGame(m.game);
+    else if (m.t === 'hint') showHint(m.s);
     else if (m.t === 'rumble') rumble(m.s, m.ms, m.p);
     else if (m.t === 'bye') { C.retry = 0; lost(); }   // the game page is changing: offer again right away
   }
@@ -263,6 +288,7 @@
   }
   function onQuat(q, src, ts) {
     if (!S.playing || S.mode === 'pad') return;
+    if (!S.q) $('nosensor').classList.add('hidden');
     if (src === 'event' && S.sensor && performance.now() - S.sensorT < 300) return;  // the Sensor API is feeding
     if (src === 'sensor') S.sensorT = performance.now();
     S.q = q;
@@ -436,16 +462,18 @@
   }
 
   // ------------------------------------------------------------------ layouts
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function clear() { surface.innerHTML = ''; controls.length = 0; sticks.length = 0; held.clear(); }
 
   /** Grip: one hand, the phone in a fist. Centre on top, a huge hold area, B and Switch below. */
   function layoutGrip(W, H) {
     const g = 12, cH = 60, bH = Math.min(96, Math.max(70, H * 0.14));
-    addCtl('center', 'CENTRE', 'aim straight from here', 'centre', { x: 0, y: 0, w: W, h: cH });
-    addCtl('a', 'HOLD', 'press here to fire · grip · swing (volume keys work only in the app)', 'hold', { x: 0, y: cH + g, w: W, h: H - cH - bH - 2 * g });
+    const L = k => esc(S.labels[k] || '');
+    addCtl('center', 'CENTRE', L('center') || 'point at the screen, tap to aim straight', 'centre', { x: 0, y: 0, w: W, h: cH });
+    addCtl('a', 'HOLD', L('a') || 'press and hold with your thumb', 'hold', { x: 0, y: cH + g, w: W, h: H - cH - bH - 2 * g });
     const half = (W - g) / 2;
-    addCtl('b', 'B', 'pause · back', 'mid', { x: 0, y: H - bH, w: half, h: bH });
-    addCtl('one', 'SWITCH', 'next weapon · mode', 'sm', { x: half + g, y: H - bH, w: half, h: bH });
+    addCtl('b', 'B', L('b') || 'pause · back', 'mid', { x: 0, y: H - bH, w: half, h: bH });
+    addCtl('one', 'SWITCH', L('one') || 'next · swap', 'sm', { x: half + g, y: H - bH, w: half, h: bH });
   }
 
   /** Wand: like the app (D-pad above, A/B under the thumb, small keys below), Centre on top. */
@@ -536,6 +564,8 @@
 
   function layout() {
     if (!S.playing) return;
+    // the controls are rebuilt: a key held now would never see its pointerup, so let go of it first
+    if (held.size || sticks.some(s => s.pid !== null)) releaseAll();
     clear();
     const r = surface.getBoundingClientRect();
     const W = r.width, H = r.height;
@@ -568,8 +598,21 @@
     }
     let motionOk = true;
     if (mode !== 'pad') motionOk = await askMotion();
-    if (!motionOk) { setConn('bad', 'Motion access was refused. Allow it in Settings > Safari, or use Pad.'); return; }
+    if (!motionOk) {
+      const pr = $('problem');
+      pr.innerHTML = isIOS ? '<b>Motion access was refused.</b> Close this tab, scan the code again and tap <b>Allow</b>. (Or Settings › Safari › Motion &amp; Orientation Access.)'
+        : '<b>No motion access.</b> Allow motion sensors for this site in the browser settings, then tap START again.';
+      // no START screen (the code named no mode): show it above the choices instead of inside the hidden hero
+      if ($('hero').classList.contains('hidden')) $('pick').before(pr); else $('go').after(pr);
+      pr.classList.remove('hidden');
+      return;
+    }
+    $('problem').classList.add('hidden');
     S.mode = mode; S.playing = true; S.centreNext = true; S.q = null;
+    // a device with no motion sensors (a laptop that opened the link): say so instead of a dead controller
+    clearTimeout(S.noSensorT);
+    $('nosensor').classList.add('hidden');
+    if (mode !== 'pad') S.noSensorT = setTimeout(() => { if (S.playing && S.mode !== 'pad' && !S.q) $('nosensor').classList.remove('hidden'); }, 2500);
     rlog({ k: 'mode', mode, motionOk, sensor: !!S.sensor, orient: screen.orientation && screen.orientation.type });
     document.body.dataset.mode = mode;
     $('home').classList.add('hidden'); $('ctl').classList.remove('hidden');
@@ -599,6 +642,23 @@
     $('usbUrl').textContent = `http://localhost:${location.port || 8765}/phone/${location.search}`;
   }
   if (hint) { const el = document.querySelector(`.mode[data-mode="${hint}"]`); if (el) el.parentNode.prepend(el); }
+  // the game asked for a way to hold the phone: one big START (the tap iOS needs to allow motion);
+  // the other modes wait behind "Other ways to hold the phone"
+  const HOW = {
+    grip: 'Hold the phone in your fist, screen facing you. Your thumb works the big HOLD key.',
+    wand: 'Hold it like a TV remote, screen up. Buttons under your thumb.',
+    pad: 'A gamepad on the screen. Turn the phone sideways.',
+  };
+  if (hint && room) {
+    $('hero').classList.remove('hidden');
+    $('pick').classList.add('hidden');
+    $('hhow').textContent = HOW[hint];
+    const src = document.querySelector(`.mode[data-mode="${hint}"] .ic`);
+    if (src) $('hicon').innerHTML = src.innerHTML;
+    document.body.dataset.hint = hint;
+    $('go').addEventListener('click', () => start(hint));
+    $('others').addEventListener('click', () => { $('pick').classList.toggle('hidden'); $('others').classList.toggle('open'); });
+  }
 
   if (room) startSignal();
   else {

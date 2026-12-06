@@ -92,6 +92,9 @@
     const sfx = new ArenaSfx();
     sfx.loadSamples(ASSETS && ASSETS.sfx);
     const mc = new MimicController();
+    // what a browser phone shows (mimic-link): the game's name, how to hold it, its colour (Pad mode has no key labels)
+    if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Duskwater', accent: '#FFAE57',
+      how: 'Turn the phone sideways and hold it like a gamepad: left stick moves, right stick aims, R2 fires.' });
 
     // input: one source per use. The solo game reads keyboard + the best pad, menus read every
     // device, split-screen players each read one pad (or the keyboard and mouse).
@@ -660,7 +663,8 @@
       H.forEach(ph => {
         ph.vm.prepare(ph.a.team);
         setupCameraLayers(ph);
-        const kind = ph.dev === 'kbm' ? 'Keyboard' : ph.dev === 'auto' ? '' : 'Pad';
+        const gp = ph.dev.startsWith('pad:') && navigator.getGamepads ? navigator.getGamepads()[+ph.dev.slice(4)] : null;
+        const kind = ph.dev === 'kbm' ? 'Keyboard' : ph.dev === 'auto' ? '' : gp && gp.__mimicWeb ? 'Phone' : 'Pad';
         ph.hud.e.ptag.querySelector('em').textContent = kind + (game.mode === 'versus' ? ' · ' + A.TEAMS[ph.a.team].name : '');
         ph.hud.e.ptag.querySelector('em').style.color = game.mode === 'versus' ? A.TEAMS[ph.a.team].color : '';
       });
@@ -1600,10 +1604,42 @@
       if (s === 'menu') { showScreen('menu'); clearActors(); game.split = false; resize(); }
       if (s === 'results') { showScreen('results'); }
     }
-    function pause() {
+    function pause(note) {
       if (game.state !== 'playing') return;
       H.forEach(closeBuy);
       game.state = 'paused'; game.pausedAt = performance.now(); showScreen('pause'); sfx.ui('back');
+      unlockPointer();   // paused from a pad or by a lost phone: the mouse must be able to reach the menu
+      $('pauseNote').innerHTML = typeof note === 'string' ? note : '';
+      $('pauseNote').classList.toggle('hidden', typeof note !== 'string');
+      $('pauseScan').classList.toggle('hidden', !(typeof note === 'string' && /scan/.test(note)));
+    }
+    /**
+     * A phone that stops mid-match (screen locked, page closed, link lost) stays in getGamepads() on
+     * its last state, so a held stick would keep its soldier running: the match pauses until it is back.
+     * mimic-link's `live` says whether a browser phone is still sending; a Bluetooth pad that drops vanishes.
+     */
+    function quietPad(ph) {
+      const idx = ph.dev.startsWith('pad:') ? +ph.dev.slice(4) : ph.dev === 'auto' && ph.input.lastDevice === 'pad' && ph.input.pad ? ph.input.pad.index : null;
+      if (idx === null) return null;
+      const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[idx];
+      // a browser phone that was dropped (its page closed) leaves no gamepad at all: still a browser phone
+      if (!gp) return ph.dev.startsWith('pad:') ? (ph.wasWeb ? 'browser' : 'app') : null;
+      ph.wasWeb = !!gp.__mimicWeb;
+      return gp.__mimicWeb && window.MimicLink && !MimicLink.phones().some(p => p.index === idx && p.live) ? 'browser' : null;
+    }
+    function watchPads(dt) {
+      for (const ph of H) {
+        const q = quietPad(ph);
+        if (!q) ph.lostSaid = false;   // sending again: a later loss pauses again
+        ph.quietT = q && !ph.lostSaid ? (ph.quietT || 0) + dt : 0;
+        if (ph.quietT < 0.5) continue;
+        // pause once per loss: a phone gone for good must not pause the others again after every Resume
+        ph.quietT = 0; ph.lostSaid = true;
+        const who = H.length > 1 ? `P${ph.slot + 1}'s phone` : 'Your phone';
+        pause(`<b>${who} stopped sending.</b> ` + (q === 'browser' ? 'Wake it up and keep the game open on it (or scan the code again), then Resume.' : 'Reconnect it, then Resume.'));
+        return true;
+      }
+      return false;
     }
     function resume() { if (game.state !== 'paused') return; game.state = 'playing'; hideScreens(); lockPointer(); }
 
@@ -1615,7 +1651,15 @@
       game.expectUnlock = false;
     };
 
+    /** Is scanning a phone in possible here (mimic-link hides its codes when there is no relay)? */
+    const qrOn = () => { const e = $('sScan'); return !!e && !e.hidden && e.childElementCount > 0; };
+    /** Rumble setup is for the Mimic app's Pad (WebHID); a browser phone vibrates through mimic-link by itself. */
+    function refreshRumbleBtn() {
+      const app = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).some(gp => I.classifyPad(gp) === 'mimic' && !gp.__mimicWeb);
+      $('rumbleBtn').classList.toggle('hidden', !app && !mc.rumbleReady);
+    }
     function refreshMenu() {
+      refreshRumbleBtn();
       document.querySelectorAll('#menu .sel').forEach(el => { const k = el.dataset.key; el.querySelector('.val').textContent = SELECTORS[k].label(S[k]); });
       const rb = $('rumbleBtn');
       rb.textContent = mc.rumbleReady ? 'Phone rumble: on' : 'Phone rumble: enable';
@@ -1693,7 +1737,7 @@
       const pads = input.padInfo();
       const ps = input.padState;
       let html = '';
-      if (!pads.length) html = '<div class="dev">No gamepad yet. Open Mimic\'s <b>Pad</b> screen and press any button (Chrome lists a pad only after input).</div>';
+      if (!pads.length) html = '<div class="dev">No gamepad yet. Scan the code on the title screen with your phone, or open Mimic\'s <b>Pad</b> screen and press any button (Chrome lists a pad only after input).</div>';
       pads.forEach(p => {
         const used = p.kind !== 'mimic-motion';
         html += `<div class="dev"><span class="kind">${p.kind}</span>${used ? '<b>usable</b>' : 'ignored (motion controller)'}<br><span class="small">#${p.index} ${p.id.replace(/</g, '&lt;')} · ${p.buttons.length} buttons · ${p.axes.length} axes · mapping "${p.mapping}"</span>`;
@@ -1716,19 +1760,27 @@
     }
 
     function padStatusLine() {
-      const list = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []);
+      // a browser phone that went quiet lingers in getGamepads() for a while: count the ones still sending
+      const live = new Set(window.MimicLink ? MimicLink.phones().filter(p => p.live).map(p => p.index) : []);
+      const list = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).filter(gp => !gp.__mimicWeb || live.has(gp.index));
       const kinds = list.map(I.classifyPad);
       const nM = kinds.filter(k => k === 'mimic').length, nO = kinds.length - nM;
       let line;
-      if (!list.length) line = 'No gamepad yet: open Mimic\'s Pad screen and press a button. Keyboard and mouse work too.';
+      const nW = list.filter(gp => gp.__mimicWeb).length;
+      const scan = !!document.querySelector('#menu .m-scan:not([hidden]) .mml-chip');
+      if (!list.length) line = scan ? 'No phone yet: scan the code to play with your phone. Keyboard and mouse work too.'
+        : 'No gamepad yet: open Mimic\'s Pad screen and press a button. Keyboard and mouse work too.';
       else {
         const parts = [];
-        if (nM) parts.push(nM === 1 ? '<b>Mimic Pad</b>' : `<b>${nM} Mimic Pads</b>`);
+        if (nW) parts.push(nW === 1 ? '<b>Phone</b>' : `<b>${nW} phones</b>`);
+        if (nM - nW) parts.push(nM - nW === 1 ? '<b>Mimic Pad</b>' : `<b>${nM - nW} Mimic Pads</b>`);
         if (nO) parts.push(nO === 1 ? '<b>gamepad</b>' : `<b>${nO} gamepads</b>`);
         line = `<span class="ok">●</span> ${parts.join(' + ')} connected` + (list.length > 1 ? ' · ready for split screen' : '');
       }
       const r = mc.rumbleReady ? ' · rumble ready' : '';
-      return line + r;
+      // the browser's autoplay rule: a phone's press is not a click on this page
+      const snd = sfx.live ? '' : '<br><span class="snd">Sound is off: click anywhere on this screen once to turn it on.</span>';
+      return line + r + snd;
     }
 
     // ------------------------------------------------------------ split-screen lobby
@@ -1739,7 +1791,7 @@
       const idx = +dev.slice(4);
       const gp = (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).find(g => g && g.index === idx);
       const kind = gp ? I.classifyPad(gp) : null;
-      return (kind === 'mimic' ? 'Mimic Pad' : 'Gamepad') + ` · #${idx + 1}`;
+      return (gp && gp.__mimicWeb ? 'Phone' : kind === 'mimic' ? 'Mimic Pad' : 'Gamepad') + ` · #${idx + 1}`;
     }
     function openLobby() {
       lobby = SP.lobbyCreate(S.splitMode, S.splitFill);
@@ -1810,7 +1862,8 @@
         }
       } else {
         lobbyGo = 0;
-        setText($('lStatus'), can.reason);
+        const anyPad = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).length > 0;
+        setText($('lStatus'), lobby.slots.length ? can.reason : anyPad ? 'Press A on each phone to join' : qrOn() ? 'Scan the code with each phone, then press A on it' : can.reason);
         $('lStatus').classList.remove('go');
       }
     }
@@ -1827,11 +1880,17 @@
       $('lFill').textContent = lobby.fill ? 'Fill teams to 5' : 'Players only';
       $('lModeKey').textContent = 'Y / M'; $('lFillKey').textContent = 'X / N';
       $('lDiff').textContent = diffLabel(S.diff); $('lDiffKey').textContent = 'R1 / K'; $('lWin').textContent = S.toWin + ' rounds';
-      const cards = [];
+      const cards = [], qr = qrOn();
+      const seated = new Set(lobby.slots.map(sl => sl.dev));
+      const waiting = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).some(gp => !seated.has('pad:' + gp.index));
       for (let i = 0; i < SP.MAX_PLAYERS; i++) {
         const s = lobby.slots[i];
         if (!s) {
-          cards.push(`<div class="lslot empty" style="--pc:${PCOL[i]}"><div class="pn">P${i + 1}</div><div class="join"><b>Press A or START</b><small>Pad or gamepad &middot; keyboard: Enter</small></div>${i === lobby.slots.length ? '<div class="ljoin" data-mimic-join="pad" data-size="96"></div>' : ''}</div>`);
+          // QR first: a phone that is in but not seated only needs A; otherwise the way in is a scan
+          const first = i === lobby.slots.length;
+          const head = waiting ? 'Press A to join' : qr ? 'Scan to join' : 'Press A or START';
+          const sub = !first ? 'Up to four players' : qr ? 'Scan, tap START, press A &middot; keyboard: Enter' : 'Pad or gamepad &middot; keyboard: Enter';
+          cards.push(`<div class="lslot empty" style="--pc:${PCOL[i]}"><div class="pn">P${i + 1}</div><div class="join"><b>${head}</b><small>${sub}</small></div>${first ? '<div class="ljoin" data-mimic-join="pad" data-size="104"></div>' : ''}</div>`);
           continue;
         }
         const kb = s.dev === 'kbm';
@@ -1891,7 +1950,32 @@
     function firstGesture() {
       sfx.resume();
       // the key or click that leaves the splash must not also press the first menu item
-      if (game.state === 'splash') { game.state = 'menu'; showScreen('menu'); game.skipMenu = true; }
+      if (game.state === 'splash') { game.state = 'menu'; enterMenu(); game.skipMenu = true; }
+    }
+    /** The menu after the splash: two or more phones in means friends, so Split screen is the pick. */
+    function enterMenu() {
+      showScreen('menu');
+      if (I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []).length > 1) setFocus(navItems().indexOf(document.querySelector('#menu [data-act="split"]')));
+    }
+    /**
+     * The first screen: the scan card leads. A gamepad or the Mimic app's Pad needs no code (its press
+     * line comes back), and with no relay (a plain static host) the card hides itself.
+     */
+    let splashT = 0, splashKey = '';
+    function updateSplash() {
+      const sc = $('sScan'), qr = !!sc && !sc.hidden && sc.childElementCount > 0;
+      const pads = I.playPads(navigator.getGamepads ? Array.from(navigator.getGamepads()) : []);
+      const list = window.MimicLink ? MimicLink.phones().filter(p => !p.guest) : [];
+      const other = pads.some(gp => !gp.__mimicWeb), web = list.length > 0, live = list.filter(p => p.live).length;
+      const k = [qr, other, web, live > 1].join();
+      if (k === splashKey) return;
+      splashKey = k;
+      // friends: the menu after the splash opens on Split screen (enterMenu), so say where that leads
+      sc.setAttribute('data-ready', live > 1 ? 'Press <b>A</b> on a phone, then <b>Split screen</b>: everyone presses <b>A</b> to join' : 'Press <b>A</b> on your phone to start');
+      $('splashPress').classList.toggle('on', other);
+      $('splashPress').textContent = other ? 'Press A or click to begin' : 'Click or press any key';
+      $('sAlt').classList.toggle('hidden', other || web);
+      $('sApp').textContent = qr ? 'Mimic app on Android, or any gamepad: press a button.' : 'Mimic app (Pad screen) or any gamepad: press a button. Sound starts on your first click.';
     }
     addEventListener('mousedown', firstGesture);
     addEventListener('keydown', e => {
@@ -1986,7 +2070,8 @@
 
       // splash: any pad button continues too
       if (game.skipMenu) game.skipMenu = false;
-      else if (game.state === 'splash' && (mf.pressed.menuOk || mf.pressed.pause)) { game.state = 'menu'; showScreen('menu'); game.skipMenu = true; }
+      else if (game.state === 'splash' && (mf.pressed.menuOk || mf.pressed.pause)) { sfx.resume(); game.state = 'menu'; enterMenu(); game.skipMenu = true; }
+      else if (game.state === 'splash') { if (menuT - splashT > 0.25) { splashT = menuT; updateSplash(); } }
       else if (game.state === 'lobby') lobbyFrame(dt);
       else if (game.state === 'menu' || game.state === 'results' || game.state === 'paused') {
         const settled = game.state !== 'paused' || performance.now() - (game.pausedAt || 0) > 300; // the Esc that paused must not also resume
@@ -1994,8 +2079,8 @@
         else if (mf.pressed.menuBack && screenStack.length > 1) back();
         else menuFrame(mf);
       } else if (game.state === 'playing') {
-        let paused = false;
-        for (const ph of H) {
+        let paused = watchPads(dt);
+        if (!paused) for (const ph of H) {
           const f = ph.input.frame;
           if (ph.buyOpen) buyFrame(ph, f);
           else if (f.pressed.pause) { pause(); paused = true; break; }
@@ -2005,7 +2090,7 @@
         if (!paused) update(sdt);
       }
 
-      if (game.state === 'menu' && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) $('padStatus').innerHTML = padStatusLine();
+      if (game.state === 'menu' && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) { $('padStatus').innerHTML = padStatusLine(); refreshRumbleBtn(); }
       if (game.state === 'lobby' && Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) renderLobby();
       if (!$('options').classList.contains('hidden')) { readoutT -= dt; if (readoutT <= 0) { readoutT = 0.06; renderReadout(); } }
 

@@ -206,22 +206,35 @@ h1 span { display: block; color: var(--amber); text-shadow: none; filter: url(#o
 .arr { font-style: normal; font-size: 11px; color: var(--amber); cursor: pointer; padding: 4px 6px; }
 .t-connect { display: grid; gap: 8px; }
 #title.opts .t-connect, #title.opts .t-sub { display: none; }
-.t-connect-row { display: flex; align-items: center; gap: 14px; padding-left: 22px; }
 .ctrl-status { display: grid; grid-template-columns: 14px 1fr; align-items: center; column-gap: 8px; font-family: var(--display); font-size: 17px; }
 .ctrl-status small { grid-column: 2; font-family: "Segoe UI", sans-serif; font-size: 13px; color: var(--muted); }
 .rumble-status { font-size: 13px; color: var(--muted); }
 .rumble-status.on { color: var(--green); }
-.t-right { align-self: flex-end; width: min(480px, 36vw); max-height: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: clamp(14px, 2.4svh, 22px) 22px; backdrop-filter: blur(8px); }
-.t-right h3 { font-family: var(--display); letter-spacing: 0.25em; font-size: 13px; color: var(--amber); margin: 0 0 clamp(8px, 1.6svh, 14px); }
-/* how to play: an icon and a few words per idea; the second line drops on short screens */
-.howto { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8px, 1.6svh, 14px) 16px; }
-.howto li { display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; align-items: center; font-size: 13px; line-height: 1.3; color: var(--muted); }
-.howto svg { grid-row: span 2; width: 30px; height: 30px; padding: 5px; border-radius: 8px; background: rgba(255,181,71,0.12); fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.howto b { color: #fff; font-family: var(--display); font-size: 14px; letter-spacing: 0.02em; font-weight: 700; }
-.t-more { margin-top: clamp(8px, 1.4svh, 12px); font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8px; }
-.t-more summary { cursor: pointer; font-family: var(--display); letter-spacing: 0.2em; font-size: 12px; color: var(--muted); }
-.t-more summary:hover { color: var(--amber); }
-.t-more p { margin: 6px 0 0; line-height: 1.45; }
+.mi.minor { background: transparent; border-color: transparent; font-size: 14px; letter-spacing: 0.2em; color: var(--muted); min-height: 0; padding: 6px 18px; }
+.mi.minor:hover, .mi.minor.focus { color: var(--text); background: rgba(255,255,255,0.05); border-color: var(--line); padding-left: 24px; }
+.t-connect .hidden, .t-right .hidden { display: none !important; }
+/* the scan-to-play card: the way in for anyone who just saw the video. Tilted into the court's
+   italic, an amber top edge like the circuit's opponent card. */
+.t-right { align-self: center; width: min(560px, 40vw); display: flex; flex-direction: column; gap: 10px; }
+.t-scan { --mml-acc: var(--amber); --mml-q: clamp(170px, 30svh, 260px); font-family: var(--display); }
+.t-scan[hidden] { display: none; }
+.t-scan .mml-card { padding: clamp(16px, 2.8svh, 26px); border-radius: 16px; background: linear-gradient(160deg, rgba(16,34,58,0.94), rgba(9,20,36,0.9)); border: 1px solid var(--line); border-top: 5px solid var(--amber); box-shadow: 0 20px 60px rgba(0,0,0,0.5); }
+.t-scan .mml-card .ch { white-space: nowrap; font-style: italic; font-weight: 800; font-size: clamp(26px, 3.8svh, 36px); letter-spacing: 0.01em; transform: skewX(-6deg); transform-origin: left; text-transform: uppercase; }
+.t-scan .mml-card .ck { letter-spacing: 0.3em; }
+.t-scan .mml-card ol, .t-scan .mml-card .cs, .t-scan .mml-card .cf, .t-scan .mml-card .cr, .t-scan .mml-card ul li small { font-family: "Segoe UI", system-ui, sans-serif; }
+.t-scan .mml-card ul li { font-size: 17px; letter-spacing: 0.06em; }
+.t-scan .mml-card .cr b { color: var(--amber); }
+.t-app { font-size: 12.5px; color: #c3d1e1; padding-left: 6px; text-shadow: 0 1px 3px rgba(4,10,22,0.9), 0 0 12px rgba(4,10,22,0.7); }
+.t-app b { color: var(--text); }
+/* how to play (its own card): an icon and a few words per idea */
+.card.howto-card { width: min(820px, calc(100vw - 32px)); text-align: left; }
+.howto-card .e-kicker { text-align: center; margin-bottom: clamp(10px, 2.2svh, 20px); }
+.howto-card .menu.row { margin-top: clamp(12px, 2.4svh, 20px); }
+.howto { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(10px, 2svh, 16px) 28px; }
+.howto li { display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: center; font-size: 13.5px; line-height: 1.3; color: var(--muted); }
+.howto svg { grid-row: span 2; width: 34px; height: 34px; padding: 6px; border-radius: 8px; background: rgba(255,181,71,0.12); fill: none; stroke: var(--amber); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.howto b { color: #fff; font-family: var(--display); font-size: 16px; letter-spacing: 0.02em; font-weight: 700; }
+.t-more { margin: clamp(8px, 1.6svh, 12px) 0 0; font-size: 13px; color: var(--muted); line-height: 1.45; }
 
 .modal { align-items: center; justify-content: center; background: rgba(5,12,24,0.55); backdrop-filter: blur(4px); animation: fadeIn 0.25s ease-out; }
 .modal .card { animation: cardIn 0.42s cubic-bezier(.2,1.1,.3,1) both; }
@@ -249,7 +262,7 @@ h1 span { display: block; color: var(--amber); text-shadow: none; filter: url(#o
 #end-title.p2 { text-shadow: 0 0 40px rgba(255,93,115,0.7); }
 .mi.back { justify-content: flex-start; font-size: 16px; padding: 10px 18px; color: var(--muted); }
 .mi.primary small { color: rgba(11,22,38,0.7); font-style: normal; font-weight: 600; }
-.t-keys { margin-top: clamp(10px, 1.8svh, 14px); display: grid; grid-template-columns: auto 1fr 1fr; gap: 5px 14px; align-items: center; font-size: 13px; color: #d6e0ec; border-top: 1px solid var(--line); padding-top: clamp(8px, 1.4svh, 12px); }
+.t-keys { margin-top: clamp(12px, 2.2svh, 18px); display: grid; grid-template-columns: auto 1fr 1.6fr; gap: 5px 14px; align-items: center; font-size: 13px; color: #d6e0ec; border-top: 1px solid var(--line); padding-top: clamp(8px, 1.4svh, 12px); }
 .t-keys > span:nth-child(3n+1) { color: var(--muted); }
 .t-keys b { font-family: var(--display); letter-spacing: 0.2em; font-size: 12px; color: var(--amber); }
 .card .hint .warn { color: var(--coral); font-weight: 700; }
@@ -317,17 +330,15 @@ h1 span { display: block; color: var(--amber); text-shadow: none; filter: url(#o
 .e-stats .v.you { color: var(--teal); }
 .e-stats .v.cpu { color: var(--coral); }
 
-@media (max-width: 1000px) {
-  .t-right { display: none; }
+@media (max-width: 900px) {
+  #title { flex-direction: column; justify-content: center; }
+  .t-left, .t-right { width: min(560px, 92vw); }
 }
 /* laptop screens under browser chrome: one-line logo, icon-and-title how-to */
 @media (max-height: 780px) {
   h1 span { display: inline; }
   h1 { font-size: clamp(44px, min(6vw, 11svh), 96px); }
   .t-kicker { display: none; }
-  .howto li span { display: none; }
-  .howto li { align-items: center; }
-  .howto svg { grid-row: auto; }
 }
 @media (max-height: 640px) {
   .ctrl-status small { display: none; }

@@ -89,7 +89,7 @@ def main():
             check(ph.evaluate('window.isSecureContext'), 'phone page is a secure context (sensors allowed)')
             ph.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=20000)
             ph.wait_for_function('__mimicPhone.R.on === true', timeout=5000)
-            ph.tap('.mode[data-mode=grip]')
+            ph.tap('#go')
             pc.wait_for_function('__lab.rows.length >= 4', timeout=20000)
             rows = pc.evaluate('__lab.rows')
             check(all(r['web'] > 1.4 for r in rows), f"lab reads the browser swings: {[round(r['web'], 1) for r in rows]}")

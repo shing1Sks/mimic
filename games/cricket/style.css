@@ -149,14 +149,28 @@ h1 span { display: block; color: transparent; -webkit-text-stroke: 2px var(--gol
 .ctrl-status small b { color: var(--gold); }
 .rumble-status { font-size: 13px; color: var(--muted); }
 .rumble-status.on { color: var(--green); }
-.t-right { align-self: flex-end; width: min(560px, 40vw); max-height: 100%; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: clamp(14px, 2.2svh, 22px) 22px; backdrop-filter: blur(8px); }
-.t-right h3 { font-family: var(--display); letter-spacing: 0.25em; font-size: 13px; color: var(--gold); margin: 0 0 clamp(8px, 1.4svh, 12px); }
-.howto-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.howto h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-family: var(--display); letter-spacing: 0.2em; font-size: 13px; color: #fff; }
-.howto svg { width: 26px; height: 26px; padding: 4px; border-radius: 7px; background: rgba(255,194,77,0.14); fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.howto ul { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(5px, 1.1svh, 10px); }
-.howto li { display: grid; font-size: 12.5px; line-height: 1.3; color: var(--muted); }
-.howto li b { color: #fff; font-family: var(--display); font-size: 14px; font-weight: 700; }
+.mi.minor { background: transparent; border-color: transparent; font-size: 14px; letter-spacing: 0.18em; color: var(--muted); min-height: 0; padding: 6px 18px; }
+.mi.minor:hover, .mi.minor.focus { color: var(--text); background: rgba(255,255,255,0.05); border-color: var(--line); }
+.t-connect .hidden, .t-right .hidden { display: none !important; }
+/* the scan-to-play card: the way in for anyone who just saw the video */
+.t-right { align-self: center; width: min(560px, 42vw); display: flex; flex-direction: column; gap: 10px; }
+.t-scan { --mml-acc: var(--gold); --mml-q: clamp(170px, 30svh, 260px); font-family: var(--display); }
+.t-scan .mml-card { padding: clamp(16px, 2.8svh, 26px); border-radius: 18px; background: linear-gradient(160deg, rgba(26,19,58,0.92), rgba(12,8,30,0.88)); border-color: rgba(255,194,77,0.28); }
+.t-scan .mml-card .ch { font-style: italic; font-size: clamp(26px, 4.2svh, 38px); letter-spacing: 0.02em; }
+.t-scan .mml-card ol, .t-scan .mml-card .cs, .t-scan .mml-card .cf, .t-scan .mml-card .cr, .t-scan .mml-card ul li small { font-family: "Segoe UI", system-ui, sans-serif; }
+.t-scan .mml-card .cr b { color: var(--gold); }
+.t-app { font-size: 12.5px; color: var(--muted); padding-left: 6px; }
+.t-app b { color: var(--text); }
+/* how to play (a card of its own now) */
+.card.howto-card { width: min(860px, calc(100vw - 32px)); text-align: left; }
+.howto-card .e-kicker { text-align: center; margin-bottom: clamp(10px, 2svh, 18px); }
+.howto-card .menu.row { width: 260px; margin-left: auto; margin-right: auto; }
+.howto-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.howto h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-family: var(--display); letter-spacing: 0.2em; font-size: 14px; color: #fff; }
+.howto svg { width: 28px; height: 28px; padding: 4px; border-radius: 7px; background: rgba(255,194,77,0.14); fill: none; stroke: var(--gold); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.howto ul { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(6px, 1.2svh, 11px); }
+.howto li { display: grid; font-size: 13px; line-height: 1.3; color: var(--muted); }
+.howto li b { color: #fff; font-family: var(--display); font-size: 15px; font-weight: 700; }
 .t-keys { margin-top: clamp(10px, 1.6svh, 14px); display: grid; grid-template-columns: auto 1fr; gap: 5px 16px; align-items: center; font-size: 13px; color: #e2dcf6; border-top: 1px solid var(--line); padding-top: clamp(8px, 1.4svh, 12px); }
 .t-keys > span:nth-child(odd) { color: var(--muted); }
 .t-keys b { font-family: var(--display); letter-spacing: 0.2em; font-size: 12px; color: var(--gold); }
@@ -203,15 +217,15 @@ h1 span { display: block; color: transparent; -webkit-text-stroke: 2px var(--gol
 .lobby-status .hold { display: block; width: 220px; height: 6px; margin: 8px auto 0; border-radius: 99px; background: rgba(0,0,0,0.4); overflow: hidden; }
 .lobby-status .hold i { display: block; height: 100%; background: var(--gold); }
 .slot .s-join { margin-top: 4px; }
+.s-join .mml-join .t { color: var(--gold); }
 .slot.joined .s-join, .slot:not(.joined) ~ .slot:not(.joined) .s-join { display: none; }
 
-@media (max-width: 1000px) { .t-right { display: none; } }
+@media (max-width: 900px) { #title { flex-direction: column; justify-content: center; } .t-left, .t-right { width: min(560px, 92vw); } }
 @media (max-width: 1250px) { #caption { left: 22px; right: 140px; bottom: 196px; justify-content: flex-start; } }   /* clear of the player card and the split-screen labels */
 @media (max-height: 780px) {
   h1 span { display: inline; }
   h1 { font-size: clamp(44px, min(5.6vw, 11svh), 92px); }
   .t-kicker { display: none; }
-  .howto li span { display: none; }
   .t-safety { display: none; }
   .pm-strip { height: 120px; }
 }

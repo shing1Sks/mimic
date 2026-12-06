@@ -79,8 +79,29 @@ h2 { margin: 6px 0 clamp(10px, 2svh, 18px); font-family: var(--serif); font-weig
 .rumble::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); margin-right: 7px; vertical-align: 1px; }
 .rumble.on { color: var(--teal); }
 .rumble.on::before { background: var(--teal); box-shadow: 0 0 8px var(--teal); }
-.t-right { align-self: center; width: min(430px, 36vw); }
-.t-right h3 { margin: 0 0 clamp(8px, 1.6svh, 14px); font-family: var(--serif); font-weight: 400; font-size: clamp(22px, 3.4svh, 28px); }
+.mi.minor { background: transparent; border-color: transparent; backdrop-filter: none; padding: 5px 18px; align-self: flex-start; }
+.mi.minor b { font-size: 13px; letter-spacing: 0.24em; font-weight: 600; color: var(--dim); }
+.mi.minor:hover b, .mi.minor.mimic-hover b, .mi.minor.focus b { color: var(--ink); }
+/* the scan-to-play card: the way in for anyone who just saw the video */
+.t-right { align-self: center; width: min(400px, 34vw); display: flex; flex-direction: column; gap: 10px; }
+.t-scan, .lobby-join { --mml-acc: var(--amber); --mml-q: clamp(160px, 29svh, 236px); font-family: var(--font); }
+.t-scan .mml-card, .lobby-join .mml-card { width: 100%; padding: clamp(16px, 2.8svh, 26px) 22px; gap: clamp(10px, 1.8svh, 16px); border-radius: 16px; border-color: rgba(255, 210, 122, 0.3);
+  background: radial-gradient(130% 80% at 50% 0%, rgba(255, 170, 90, 0.22), transparent 60%), linear-gradient(180deg, rgba(52, 32, 52, 0.86), rgba(22, 22, 40, 0.84));
+  box-shadow: 0 24px 64px rgba(30, 10, 24, 0.45), inset 0 1px 0 rgba(255, 230, 190, 0.12); }
+.t-scan .mml-card .ck, .lobby-join .mml-card .ck { color: var(--amber); letter-spacing: 0.32em; }
+.t-scan .mml-card .ch, .lobby-join .mml-card .ch { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: clamp(28px, 4.8svh, 40px); color: var(--gold); letter-spacing: 0; }
+.t-scan .mml-card ol, .lobby-join .mml-card ol { text-align: left; justify-self: center; }
+.t-scan .mml-card.stack ol li, .lobby-join .mml-card.stack ol li { justify-content: flex-start; }
+.t-scan .mml-card ol b, .t-scan .mml-card .cr b, .lobby-join .mml-card ol b, .lobby-join .mml-card .cr b { color: var(--gold); }
+.t-scan .mml-card ol li > b:first-child, .lobby-join .mml-card ol li > b:first-child { color: var(--gold); }
+.t-scan .mml-card .cq, .lobby-join .mml-card .cq { border-radius: 12px; }
+.t-app { font-size: 12.5px; color: var(--dim); text-align: center; text-shadow: 0 1px 8px rgba(30,10,20,0.6); }
+.t-app b { color: var(--ink); }
+.t-right .hidden, .t-connect .hidden { display: none !important; }
+.howto-panel { width: min(620px, 92vw); }
+.howto-panel h2 { margin-top: 0; }
+.pause-why { margin: 0 0 4px; padding: 9px 12px; border-radius: 10px; font-size: 14px; line-height: 1.45; color: var(--ink); background: rgba(255, 122, 89, 0.14); border: 1px solid rgba(255, 122, 89, 0.45); }
+.pause-why b { color: var(--gold); }
 .howto { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: clamp(7px, 1.5svh, 13px); }
 .howto li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; }
 .howto svg { width: 30px; height: 30px; fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; padding: 4px; border: 1px solid var(--faint); border-radius: 8px; }
@@ -92,7 +113,7 @@ kbd { font: 700 11px/1 var(--font); letter-spacing: 0.08em; color: #1d1410; back
 
 /* ---------- lobby ---------- */
 #lobby { gap: 20px; }
-.lobby-panel { width: min(980px, 74vw); text-align: center; }
+.lobby-panel { width: min(900px, calc(92vw - 290px)); text-align: center; }
 .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 .slot { border: 1px dashed var(--faint); border-radius: 12px; padding: clamp(10px, 2svh, 18px) 12px; display: flex; flex-direction: column; align-items: center; gap: clamp(5px, 1svh, 9px); min-height: clamp(150px, 26svh, 210px); justify-content: center; }
 .slot .tag { font-size: clamp(24px, 4svh, 34px); font-weight: 700; color: var(--c); }
@@ -111,8 +132,8 @@ kbd { font: 700 11px/1 var(--font); letter-spacing: 0.08em; color: #1d1410; back
 .lobby-status { margin: clamp(10px, 2svh, 16px) 0 0; color: var(--ink); font-size: 15px; min-height: 1.4em; }
 .lobby-status .hold { display: inline-block; width: 90px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.15); margin-left: 10px; vertical-align: middle; overflow: hidden; }
 .lobby-status .hold i { display: block; height: 100%; background: var(--gold); }
-.lobby-join { width: 190px; text-align: center; font-size: 12px; color: var(--dim); line-height: 1.45; padding: 16px; }
-.lobby-join b { color: var(--ink); }
+.lobby-join { width: 270px; flex: none; --mml-q: clamp(150px, 26svh, 210px); }
+.lobby-join .mml-card .ch { font-size: clamp(24px, 4svh, 32px); }
 
 /* ---------- align ---------- */
 .align-panel { width: min(560px, 90vw); text-align: center; }
@@ -256,14 +277,14 @@ body.playing .mimic-badge { display: none; }
   .t-right { width: min(400px, 40vw); }
   .slots { grid-template-columns: repeat(2, 1fr); }
   .species { grid-template-columns: repeat(3, 1fr); }
-  .lobby-join { display: none; }
-  .lobby-panel { width: 92vw; }
+  .lobby-join { width: 220px; }
 }
 
 /* ---------- Depths ---------- */
 .logo em { display: block; font-style: normal; font-family: var(--font); font-size: 0.2em; letter-spacing: 0.9em; text-transform: uppercase; color: #8fe3e0; margin: 0.35em 0 0 0.25em; text-shadow: 0 0 18px rgba(80,220,220,0.5); }
 .mi-row.three { grid-template-columns: repeat(3, 1fr); }
 .mi-row.three .mi small { font-size: 12px; }
+.mi-row.three .mi b { font-size: clamp(15px, 2.1svh, 18px); white-space: nowrap; }
 #clock.coins b::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: 8px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2b0, #e8a82a 60%, #a8681a); box-shadow: 0 0 8px rgba(255,200,80,0.6); }
 .choice { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 14px; }
 .choice .nav { display: flex; flex-direction: column; gap: 3px; padding: 10px 6px; text-transform: none; letter-spacing: 0.02em; }

@@ -2,6 +2,25 @@
 
 Updated just before each approved release, not on every change.
 
+## Scan to play, in every game (2026-12-06)
+
+- **The QR is the way in:** every game's first screen leads with a big "Scan to play" card: point the
+  phone's camera at it, tap START, play. Nothing to install, iPhone or Android. Once a phone is in,
+  the card shows who is connected and what to press next; a second phone can still scan.
+- **The phone knows the game:** it opens on one big START with the game's name, colour and how to
+  hold it, labels its keys for that game, and shows a line for what to do right now ("Batting: swing
+  as it arrives", "Press HOLD to take a seat").
+- **Chak De Fatte Cricket:** the title is just PLAY, MULTIPLAYER, SETTINGS and the scan card (how to
+  play has its own screen). The whole game runs from the phone: HOLD picks, takes a seat, starts and
+  skips the walk-out. Two phones on the title are pointed at Multiplayer.
+- **Every game, phone only:** title to gameplay works from the phone alone, a phone that stops
+  mid-game pauses it with advice, and settings and long how-tos moved off the first screen.
+- **Edge cases:** a code scanned off a video or photo says so within seconds; a phone whose tab was
+  killed is dropped in 8 s so a rescan takes its seat; a sideways phone sees START; the card says
+  when sound is off until the laptop screen is clicked once. Fixed on the way: phone B could not
+  un-pause in Tidecast, a click bounced IRONFERN back from the title, and Cadence Cut's Play could go
+  dead on a locked stage.
+
 ## Chak De Fatte Cricket: play online with a friend (2026-11-23)
 
 - **Online room:** the 2-player lobby gives you a link for a friend anywhere. Their laptop opens the

@@ -363,3 +363,38 @@ body.loaded #loadbar { display: none; }
   .vhud:not(.split) .keys { top: 174px; }
   .vhud:not(.split) .keys .kg-rows div { padding: 0; }
 }
+/* ------------------------------------------------ scan to play: the first screen's way in (mimic-link renders the card in .s-scan) */
+#splash { gap: clamp(10px, 2.6svh, 22px); }
+#splash .brand.big .logo { font-size: clamp(52px, min(8vw, 12.5svh), 112px); }
+.s-scan { --mml-acc: var(--sodium); --mml-q: clamp(132px, 24svh, 216px); --mml-q-on: clamp(80px, 12svh, 112px); font-family: var(--font); }
+.s-scan .mml-card { width: min(430px, 92vw); padding: clamp(14px, 2.6svh, 22px) clamp(18px, 2vw, 26px); gap: clamp(10px, 2svh, 16px); border-radius: 0;
+  background: linear-gradient(180deg, rgba(13, 15, 23, 0.86), rgba(13, 15, 23, 0.78)); border: 1px solid var(--line); border-top: 2px solid var(--sodium); box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45); }
+.s-scan .mml-card .cq { border-radius: 3px; box-shadow: 0 0 0 1px rgba(255, 174, 87, 0.55), 0 0 30px rgba(255, 174, 87, 0.22); }
+.s-scan .mml-card .ct { align-items: center; gap: clamp(5px, 1.1svh, 9px); }
+.s-scan .mml-card .ck { letter-spacing: 0.26em; }
+.s-scan .mml-card .ch { font-size: clamp(20px, 3.2svh, 28px); font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff4e6; }
+.s-scan .mml-card ol { width: max-content; max-width: 100%; text-align: left; letter-spacing: 0.02em; }
+.s-scan .mml-card.stack ol li { justify-content: flex-start; }
+.s-scan .mml-card ol li > b:first-child { border-radius: 2px; }
+.s-scan .mml-card ul li { letter-spacing: 0.04em; }
+.s-scan .mml-card .cr { border-radius: 0; letter-spacing: 0.04em; font-size: clamp(14px, 2.2svh, 17px); padding: 9px 16px; animation: crGlow 1.6s ease-in-out infinite; }
+.s-scan .mml-card .cr b { color: var(--sodium); letter-spacing: 0.08em; }
+@keyframes crGlow { 50% { box-shadow: 0 0 22px rgba(255, 174, 87, 0.3); border-color: rgba(255, 174, 87, 0.85); } }
+.s-alt { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #d9cfc6; font-size: 13px; letter-spacing: 0.04em; text-align: center; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.s-alt b { color: #fff4e6; font-weight: 600; }
+.s-alt #sApp { font-size: 12px; opacity: 0.8; }
+#splash .hidden { display: none !important; }
+/* with the card up the press line steps back (a gamepad or the app brings it back: .on); CSS, so no flash while the first frames compile */
+#splash:has(#sScan:not([hidden]) .mml-card) #splashPress:not(.on) { display: none; }
+#splash:not(:has(#sScan:not([hidden]) .mml-card)) #sMouse { display: none; }
+@media (max-height: 700px) { .s-scan .mml-card .cf, #splash .tag { display: none; } }
+@media (prefers-reduced-motion: reduce) { .s-scan .mml-card .cr { animation: none; } }
+
+/* menu foot: the pad line and a small scan chip for whoever turns up late */
+.m-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.m-scan { padding-left: 16px; }
+.m-scan .mml-chip, .pause-scan .mml-chip { border-color: rgba(255, 174, 87, 0.5); color: #ffd6a8; }
+.status .snd { color: #ffc98a; }
+.pause-note { max-width: 340px; margin: clamp(6px, 1.4svh, 10px) auto 0; text-align: center; }
+.pause-note b { color: var(--fg); }
+.pause-scan { display: flex; justify-content: center; margin-top: 8px; }

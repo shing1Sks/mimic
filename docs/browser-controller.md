@@ -36,11 +36,31 @@ are added later too, so lobby code that rebuilds its HTML can include it.
 <div data-mimic-join="grip"></div>               <!-- QR + "Scan to join" -->
 <div data-mimic-join="pad" data-size="96"></div>  <!-- size in px -->
 <div data-mimic-join data-compact></div>          <!-- small "Scan to play" chip -->
+<div data-mimic-join="grip" data-card data-players="2"
+     data-step="Hold it like a bat handle"
+     data-ready="Press <b>HOLD</b> on your phone to play"></div>   <!-- the title-screen card -->
 ```
 
 The value is the mode the phone suggests (`grip`, `wand`, `pad`, or empty to let the player pick).
+With a mode, the phone opens on one big START button (the tap iOS needs to allow motion) and keeps
+the other modes behind "Other ways to hold the phone".
 
-JavaScript API: `MimicLink.showQR(container?, mode?)`, `MimicLink.hideQR()`, `MimicLink.phones()`,
+The card is the way in for a player who has never seen Mimic: a big QR and three steps (scan, tap
+START, `data-step`). When a phone connects it turns into the list of players (a pulsing dot until
+that phone's START is tapped, green once it sends), shows `data-ready`, and keeps a smaller QR for
+the next player while `data-players` has seats left. `data-card="stack"` puts the text under the QR,
+`data-kicker` and `data-title` change its headline, and the CSS variable `--mml-acc` (plus `--mml-q`,
+the QR size) themes it. Until the page has had a click or a key press, the ready card also says the sound is off
+(Chrome starts no audio for a phone press alone); `data-no-sound-note` turns that line off.
+
+What the phone shows: `MimicLink.game({ name, how, accent, labels })` gives every phone the game's
+name, how to hold the phone, its colour, and words for its keys (`{ a: 'hold to bowl', b: 'pause' }`).
+`MimicLink.hint(gamepadIndex | null, text)` puts one line on a phone's screen ("Batting: swing as it
+arrives"); `null` means every phone, and a phone that joins later gets the last such line too.
+
+JavaScript API: `MimicLink.showQR(container?, mode?)`, `MimicLink.hideQR()`, `MimicLink.phones()`
+(each `{ id, player, mode, index, connected, live, ... }`; `live` = it is sending),
+`MimicLink.game(info)`, `MimicLink.hint(index, text)`,
 `MimicLink.rumble(gamepadIndex, strength, ms, pattern)`, `MimicLink.on('join' | 'leave' | 'change', fn)`,
 `MimicLink.url(mode?)`.
 
@@ -137,7 +157,9 @@ Control messages (JSON over `ctl`):
 | message | direction |
 |---|---|
 | `{t:'hello', mode, name}`, `{t:'mode', mode}` | phone to PC |
-| `{t:'welcome', player, index}` | PC to phone |
+| `{t:'welcome', player, index, game}` | PC to phone. `game`: `{name, how, accent, labels}` (`MimicLink.game`) |
+| `{t:'game', game}` | PC to phone, when the game changes it |
+| `{t:'hint', s}` | PC to phone: one line for that player's screen, `''` clears it |
 | `{t:'ping', pc, rtt}` / `{t:'pong', pc, ph}` | PC asks, phone answers with its clock. The PC uses this for round trip time and the clock offset. |
 | `{t:'rumble', s, ms, p}` | PC to phone. Strength 0 to 1, duration in ms, pattern 0 to 3. |
 

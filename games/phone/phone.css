@@ -106,8 +106,46 @@ body[data-mode="pad"] #ctl { padding: 0; }
 .rotate p { color: var(--text); margin: 0; font-weight: 600; }
 @keyframes tilt { 50% { transform: rotate(-90deg); } }
 
-/* Android: the app (Bluetooth) plays smoother than the browser link */
-.appnote { display: block; padding: 10px 14px; border-radius: 12px; background: rgba(94, 230, 208, 0.08); border: 1px solid rgba(94, 230, 208, 0.3); color: inherit; text-decoration: none; font-size: 13.5px; line-height: 1.45; }
+/* ------------------------------------------------------------------ hero: the game picked the mode */
+:root { --game: var(--point); }
+.hero { display: flex; flex-direction: column; gap: 16px; padding: 22px 18px 18px; border-radius: 24px; background: var(--panel); border: 1px solid var(--line);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--game) 18%, transparent) inset, 0 20px 50px rgba(0,0,0,.35); }
+.h-k { font-size: 11.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--game); }
+.hero h1 { margin: -8px 0 0; font-size: 27px; line-height: 1.12; font-weight: 750; letter-spacing: -.01em; }
+.h-hold { display: flex; gap: 14px; align-items: center; }
+.h-hold .ic { width: 58px; height: 58px; flex: none; border-radius: 16px; display: grid; place-items: center; color: var(--game); background: color-mix(in srgb, var(--game) 13%, transparent); }
+.h-hold .ic svg { width: 38px; height: 38px; }
+.h-hold p { margin: 0; color: var(--dim); font-size: 14.5px; line-height: 1.4; }
+.go { all: unset; text-align: center; padding: 22px 0; border-radius: 18px; background: var(--game); color: #0A0B0D; font-size: 24px; font-weight: 800; letter-spacing: .22em; cursor: pointer;
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--game) 35%, transparent); transition: transform .1s; }
+.go:active { transform: scale(.97); }
+.problem { margin: 0; padding: 12px 14px; border-radius: 14px; background: rgba(255, 93, 115, .08); border: 1px solid rgba(255, 93, 115, .35); font-size: 13.5px; color: var(--text); }
+.problem b { color: #FF8597; }
+.others { all: unset; align-self: center; color: var(--dim); font-size: 13px; padding: 4px 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.others.open { color: var(--text); }
+.status.bad, .cstatus.bad { cursor: pointer; color: var(--text); }
+.lookfor { margin: -6px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(242, 184, 102, .07); border: 1px solid rgba(242, 184, 102, .28); font-size: 13.5px; color: var(--dim); }
+.lookfor b { color: var(--text); }
+
+/* a phone held sideways (a Pad game): the hero in two columns, START in view without scrolling */
+@media (orientation: landscape) and (max-height: 520px) {
+  #home { max-width: 860px; gap: 10px; padding-top: calc(10px + var(--safe-t)); }
+  .brand { display: none; }
+  .hero { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; row-gap: 10px; padding: 16px 18px; }
+  .hero > .h-k, .hero > h1, .hero > .h-hold { grid-column: 1; }
+  .hero > .go { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  .hero > .problem, .hero > .others { grid-column: 1 / -1; }
+  .hero h1 { font-size: 22px; margin: 0; }
+  .foot { display: none; }
+}
+
+/* controller: the game's live hint ("You're batting: swing as it arrives") */
+.hintline { margin: 0; padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.35;
+  background: color-mix(in srgb, var(--game) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--game) 40%, var(--line)); color: var(--text); }
+body[data-mode="pad"] .hintline { display: none; }
+.nosensor { position: absolute; left: 16px; right: 16px; bottom: calc(24px + var(--safe-b)); z-index: 4; padding: 14px 16px; border-radius: 16px; background: rgba(23, 25, 30, .96); border: 1px solid #FF5D73; }
+.nosensor b { color: #FF8597; } .nosensor p { margin: 4px 0 0; color: var(--dim); font-size: 13.5px; }
+
+/* Android: the app (Bluetooth) also plays: a quiet footnote */
+.appnote { display: block; margin-top: 6px; color: var(--dim); text-decoration: underline; text-underline-offset: 3px; font-size: 12.5px; }
 .appnote[hidden] { display: none; }
-.appnote b, .appnote span { color: #5EE6D0; }
-.appnote span { font-weight: 700; white-space: nowrap; }

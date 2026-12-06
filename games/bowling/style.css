@@ -20,7 +20,7 @@ kbd { font: 600 .82em var(--font); padding: .08em .45em; border-radius: 5px; bac
 
 /* ---------- title ---------- */
 .screen { position: fixed; inset: 0; z-index: 20; }
-#title { display: grid; grid-template-columns: minmax(360px, 500px) minmax(320px, 480px); gap: clamp(28px, 4vw, 64px); align-content: center; align-items: center; padding: clamp(16px, 5svh, 64px) 7vw;
+#title { display: grid; grid-template-columns: minmax(360px, 500px) minmax(420px, min(600px, 38vw)); gap: clamp(28px, 4vw, 64px); align-content: center; align-items: center; padding: clamp(16px, 5svh, 64px) 7vw;
   background: linear-gradient(90deg, rgba(5, 4, 7, .9) 0%, rgba(5, 4, 7, .7) 45%, rgba(5, 4, 7, .15) 100%); }
 .t-left { display: flex; flex-direction: column; gap: clamp(12px, 2.6svh, 28px); min-height: 0; }
 .t-left > header { display: grid; gap: clamp(2px, 0.8svh, 8px); }
@@ -63,12 +63,40 @@ h1 span { font-weight: 800; color: var(--ember); text-shadow: 0 0 40px rgba(255,
 .vol-in:focus-visible { outline: 2px solid var(--ember-2); outline-offset: 4px; }
 .t-connect { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
 .ctrl-status { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink-dim); letter-spacing: .06em; }
-.ctrl-status i, #status i { width: 8px; height: 8px; border-radius: 50%; background: #777; box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
+.ctrl-status small { display: block; margin-top: 2px; font-size: 12.5px; letter-spacing: .02em; color: rgba(246, 239, 230, .5); }
+.ctrl-status small b { color: var(--ember-2); font-weight: 600; }
+.ctrl-status i, #status i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #777; box-shadow: 0 0 0 3px rgba(255, 255, 255, .06); }
 .ctrl-status.on i, #status.on i { background: #5ee08a; box-shadow: 0 0 10px #5ee08a; }
-.t-right { padding: clamp(16px, 3svh, 26px) clamp(20px, 2vw, 30px); border-radius: 18px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(10px); align-self: center; max-height: 100%; }
-.t-right h3 { margin: 0 0 clamp(10px, 1.8svh, 14px); font-size: 13px; letter-spacing: .3em; color: var(--ember-2); }
-.t-right b { color: var(--ink); }
-/* how to bowl: an icon and a few words per idea; the second line drops on short screens */
+/* the minor row: a quiet text button under the big ones */
+.mi.minor { background: transparent; border-color: transparent; backdrop-filter: none; font-size: 13px; letter-spacing: .24em; color: var(--ink-dim); padding: 6px 18px; width: auto; align-self: flex-start; }
+.mi.minor:hover, .mi.minor.focus, .mi.minor.mimic-hover { color: var(--ink); background: rgba(255, 255, 255, .05); border-color: var(--line); }
+/* the scan-to-play card: the way in for anyone who just saw the video */
+.t-right { align-self: center; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.t-scan { --mml-acc: var(--ember); --mml-q: clamp(170px, 30svh, 250px); }
+.t-scan .mml-card { padding: clamp(16px, 2.8svh, 26px); gap: clamp(16px, 1.8vw, 26px); border-radius: 20px; border-color: rgba(255, 170, 110, .24);
+  background: radial-gradient(120% 90% at 0% 0%, rgba(255, 120, 45, .14), transparent 55%), linear-gradient(160deg, rgba(30, 18, 16, .92), rgba(10, 8, 11, .88));
+  box-shadow: 0 26px 70px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 210, 170, .08); }
+.t-scan .mml-card .ct { flex: 1; min-width: 220px; }
+.t-scan .mml-card .ck { color: var(--ember-2); letter-spacing: .32em; }
+.t-scan .mml-card .ch { font-weight: 300; font-size: clamp(24px, 3.8svh, 34px); letter-spacing: .06em; text-transform: uppercase; color: var(--ink); white-space: nowrap; }
+.t-scan .mml-card ol b, .t-scan .mml-card .cr b { color: var(--ember-2); }
+.t-scan .mml-card ol li > b:first-child { color: var(--ember-2); }
+.t-scan .mml-card .cr { color: var(--ink); }
+.t-app { font-size: 12.5px; color: var(--ink-dim); padding-left: 8px; letter-spacing: .02em; }
+.t-app b { color: var(--ink); }
+.t-right .hidden, .t-connect .hidden { display: none !important; }
+/* settings and how to play: cards of their own */
+.card.set-card { width: min(560px, calc(100vw - 32px)); text-align: left; }
+.set-card h2 { text-align: center; }
+.set-card .menu.row { grid-auto-columns: 220px; }
+.card.howto-card { width: min(640px, calc(100vw - 32px)); text-align: left; }
+.howto-card .e-kicker { text-align: center; margin-bottom: clamp(12px, 2.4svh, 20px); }
+.howto-card b { color: var(--ink); }
+.t-safety { margin: clamp(8px, 1.6svh, 12px) 0 0; font-size: 12.5px; color: var(--ink-dim); text-align: center; }
+#settings:not(.hidden) .card, #howto:not(.hidden) .card { animation: pp-in .3s cubic-bezier(.2, 1.2, .4, 1); }
+.pause-why { margin: 0 auto clamp(10px, 2svh, 14px); padding: 9px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.45; color: var(--ink); background: rgba(255, 120, 45, .12); border: 1px solid rgba(255, 170, 110, .35); max-width: 380px; }
+.pause-why b { color: var(--ember-2); }
+/* how to bowl: an icon and a few words per idea */
 .howto { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(8px, 1.6svh, 14px); }
 .howto li { display: grid; grid-template-columns: 32px 1fr; column-gap: 12px; align-items: center; font-size: 13px; line-height: 1.35; color: var(--ink-dim); }
 .howto svg { grid-row: span 2; width: 32px; height: 32px; padding: 6px; border-radius: 10px; background: rgba(255, 140, 60, .12); border: 1px solid rgba(255, 170, 110, .22); fill: none; stroke: var(--ember-2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -213,23 +241,19 @@ body.nocursor, body.nocursor * { cursor: none !important; }
 /* laptop screens under browser chrome */
 @media (max-height: 780px) {
   .t-kicker { display: none; }
-  .howto li span { display: none; }
-  .howto svg { grid-row: auto; }
 }
 @media (max-height: 720px) {
-  /* nine title rows: the settings rows go slimmer, the buttons keep their size */
-  #title-menu .mi.opt { padding-top: 5px; padding-bottom: 5px; font-size: 14.5px; }
-  #title-menu .mi.opt small { display: none; }
-  #title-menu { gap: 4px; }
-  .t-left { gap: 10px; }
-  h1 { font-size: clamp(44px, 8.5svh, 84px); }
+  /* eight settings rows: slimmer, the buttons keep their size */
+  #set-menu .mi.opt { padding-top: 6px; padding-bottom: 6px; font-size: 14.5px; }
+  #set-menu { gap: 4px; }
+  .howto { gap: 7px; }
+  .t-safety { display: none; }
 }
 @media (max-height: 640px) {
   .fr { width: 44px; } .fr.ten { width: 58px; }
 }
 @media (max-width: 1000px) {
-  #title { grid-template-columns: minmax(320px, 520px); }
-  .t-right { display: none; }
+  #title { grid-template-columns: minmax(320px, 520px); align-content: center; }
 }
 /* line-up card: right of the lane, out of the ball's way */
 #lineup { position: absolute; right: clamp(16px, 3vw, 40px); top: 50%; transform: translateY(-50%); width: min(340px, 34vw); padding: 18px 20px 20px; border-radius: 16px;

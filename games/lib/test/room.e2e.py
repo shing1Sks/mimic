@@ -98,7 +98,7 @@ def main():
                 ph.goto(u.replace('localhost', '127.0.0.1'))
                 ph.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=20000)
                 ph.wait_for_function('__mimicPhone.R.on === true', timeout=5000)
-                ph.tap('.mode[data-mode=grip]')
+                ph.tap('#go')
                 phones.append(ph)
             host.wait_for_function('MimicLink.phones().filter(p => p.connected).length === 2', timeout=20000)
             check(host.evaluate("MimicLink.phones().filter(p => p.guest).length") == 1, 'host tells the friend\'s phone apart')

@@ -37,15 +37,19 @@
 <div id="chip" class="mimic-badge"><b>Mimic</b><i></i><span></span></div>
 <div id="mhint" class="mimic-hint hidden"></div>
 <div id="toast"></div>
+<div id="soundgate" class="hidden"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M17 9l4 6M21 9l-4 6"/></svg><span>Sound is off. <b>Click anywhere</b> on this screen to turn it on.</span></div>
 
 <section id="splash" class="screen">
   <div class="brand big">
     <div class="logo"><span class="l1">CADENCE</span><span class="slash"></span><span class="l2">CUT</span></div>
     <div class="tag">slash to the beat &middot; a Mimic motion game</div>
   </div>
+  <!-- the way in for anyone who just saw the video: scan, tap START, play (mimic-link renders it) -->
+  <div class="s-scan" id="sScan" data-mimic-join="grip" data-card="stack" data-kicker="Your phone is the blade"
+       data-step="Hold it like a sword hilt, press HOLD"
+       data-ready="Press <b>HOLD</b> on your phone to begin"></div>
   <div class="press" id="splashPress">Click or press any key to begin</div>
-  <div class="small pair">Sound on. Open Mimic, pick <b>Wand</b> or <b>Grip</b>, pair over Bluetooth. Hold it like a hilt.</div>
-  <div class="mimic-scan" data-mimic-join="grip" data-compact data-label="No app? Scan to play"></div>
+  <div class="s-alt" id="sAlt"><span id="sMouse">No phone? <b>Click anywhere</b> to try it with the mouse.</span><span id="sApp">Mimic app on Android: pair it over Bluetooth, pick <b>Grip</b>.</span></div>
 </section>
 
 <section id="menu" class="screen hidden">
@@ -59,7 +63,7 @@
   <div class="menu-body">
     <div class="songs" id="songs"></div>
     <div class="side panel">
-      <div class="notice" id="notice" hidden>No phone yet. Open Mimic, pick <b>Wand</b> or <b>Grip</b>, pair over Bluetooth. Mouse is for testing.</div>
+      <div class="notice" id="notice" hidden><span id="noticeText">Mouse mode, for a quick try. It plays best with your phone as the blade.</span><div class="notice-scan" data-mimic-join="grip" data-compact data-label="Scan to play"></div></div>
       <div id="detail"></div>
       <div class="label">Modifiers</div>
       <div class="mods" id="mods"></div>
@@ -90,6 +94,7 @@
     <button class="nav" data-act="settings">Settings</button>
     <button class="nav" data-act="quit">Quit to menu</button>
     <p class="small" id="pauseTip"></p>
+    <div class="pause-scan hidden" id="pauseScan" data-mimic-join="grip" data-compact data-label="Scan again"></div>
   </div>
 </section>
 

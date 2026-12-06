@@ -9,6 +9,10 @@
   const W = CadenceScene.createWorld(document.getElementById('gl'));
   const LAY = W.LAYOUT;
   const mc = new MimicController();
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, and its keys
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Cadence Cut', accent: '#6FF5D2',
+    how: 'Hold it like a sword hilt, top of the phone pointing at the screen. Your thumb works the big HOLD key.',
+    labels: { a: 'pick · start', b: 'pause · back', center: 'point at the screen and tap to re-aim', one: 'campaign / free play' } });
   let HAND = 'right';   // the playing hand (Settings); the arm model and hilt mirror for 'left'
   mc.setHand(HAND);
   const synth = new A.Synth();
@@ -104,6 +108,7 @@
   }
 
   let state = 'splash';
+  let uiT = 0;
   let game = null;
   let play = null;   // what the next startSong plays: { song, diff, features, stage }
 
@@ -267,6 +272,7 @@
       st: { heavy: 0, heavyOk: 0, mines: 0, minesHit: 0, arcs: 0, arcFrac: 0, walls: 0, dodged: 0, links: 0, linksCut: 0, power: 0, powerN: 0 },
       lastNote: chart.notes.length ? chart.notes[chart.notes.length - 1].time : 0,
       chordTone: 0, buzzAt: 0,
+      via: mc.connected ? mc.via : null, offT: 0,   // played with a phone: losing it pauses (frame)
     };
     game.player = song.file ? new A.FilePlayer(synth, song, trackBuf[song.id], game.start) : new A.Player(synth, song, game.start);
     $('hudSong').textContent = (P.stage ? P.stage.title + ' · ' : '') + song.title;
@@ -896,6 +902,7 @@
     Object.keys(screens).forEach(k => screens[k].classList.toggle('hidden', k !== name));
     $('hud').classList.toggle('hidden', !(name === 'play' || name === 'pause'));
     document.body.classList.toggle('playing', name === 'play');
+    document.body.classList.toggle('on-splash', name === 'splash');
     focusIdx = 0;
     if (name === 'menu') { screens.menu.classList.add('enter'); clearTimeout(enterTimer); enterTimer = setTimeout(() => screens.menu.classList.remove('enter'), 700); }
     if (name === 'menu') renderMenu();
@@ -919,6 +926,9 @@
 
   function renderMenu() {
     $('notice').hidden = mc.source !== 'mouse';
+    // no relay (a plain static host): no code to scan, only the app is left
+    $('noticeText').innerHTML = qrOn() ? 'Mouse mode, for a quick try. It plays best with your phone as the blade.'
+      : 'Mouse mode, for a quick try. Open Mimic on your phone, pick <b>Grip</b>, pair over Bluetooth.';
     renderRumble();
     const total = LG.totalStars(store.stars);
     $('starTotal').innerHTML = '&#9733; ' + total + ' / ' + LG.CAMPAIGN.length * 3;
@@ -1070,7 +1080,7 @@
       case 'setback': synth.sfxUi('back'); setScreen(settingsFrom === 'pause' && game ? 'pause' : 'menu'); break;
       case 'play':
         if (sel.tab === 'campaign' && !LG.stageUnlocked(sel.stage, store.stars)) { toast('Earn a star on the previous stage first'); synth.sfxUi('back'); return; }
-        if (!synth.ctx || synth.ctx.state !== 'running') { ensureAudio(); if (synth.ctx.state !== 'running') { toast('Click or press a key once to enable sound'); return; } }
+        if (!synth.ctx || synth.ctx.state !== 'running') { ensureAudio(); if (synth.ctx.state !== 'running') { toast('Click anywhere on this screen once to turn the sound on'); replay($('soundgate'), 'nudge'); return; } }
         synth.sfxUi('go'); goCalib(); break;
       case 'resume': resumeGame(); break;
       case 'restart': synth.resume(); startSong(); break;
@@ -1117,19 +1127,45 @@
   }
   function renderRumble() {
     const el = $('rumble'), on = mc.rumbleReady;
+    el.classList.toggle('hidden', !appPhone());   // a browser phone vibrates through mimic-link, no setup
+    if (!appPhone()) return;
     el.textContent = on ? 'Vibration on' : 'Vibration off: click, then allow Mimic';
     el.classList.toggle('on', on);
   }
 
   function firstInput() {
-    if (state === 'splash') { ensureAudio(); requestRumble(); setScreen('menu'); synth.sfxUi('go'); return true; }
+    // the app's vibration needs WebHID's device chooser: only worth a chooser when the app is in use
+    if (state === 'splash') { ensureAudio(); if (appPhone()) requestRumble(); setScreen('menu'); synth.sfxUi('go'); return true; }
     return false;
+  }
+  const appPhone = () => mc.connected && mc.via === 'app';
+  // a browser phone that went quiet keeps its last sample in getGamepads() for a while: mimic-link's
+  // `live` says whether it is still sending
+  const phoneLive = () => mc.connected && mc.source === 'phone' && (mc.via !== 'browser' || !window.MimicLink ||
+    MimicLink.phones().some(p => p.index === mc.padIndex && p.live));
+  /** Is the scan-to-play card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = () => { const e = $('sScan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /**
+   * The music needs one click or key on this page (browser autoplay rules); a phone's HOLD is not one.
+   * A phone-only player is told so, here and on the phone, instead of finding Play dead.
+   */
+  // once it has run, a suspended context is the pause screen's doing, not the browser's
+  let audioOk = false;
+  const soundOff = () => { if (!audioOk && synth.ctx && synth.ctx.state === 'running') audioOk = true; return !audioOk; };
+  let gateOn = false;
+  function updateGate() {
+    const on = state !== 'splash' && state !== 'play' && soundOff();
+    if (on === gateOn) return;
+    gateOn = on;
+    $('soundgate').classList.toggle('hidden', !on);
+    renderHint();
   }
 
   // keyboard
   addEventListener('keydown', e => {
     if (e.repeat) return;
     ensureAudio();
+    if (e.key === 'Escape' && state === 'splash') return;   // closes the big QR panel; not a 'begin'
     if (firstInput()) return;
     const k = e.key;
     if (state === 'menu') {
@@ -1164,7 +1200,7 @@
   let hoverEl = null;
   function phoneUi() {
     const uiState = state !== 'play';
-    const show = mc.connected && uiState;
+    const show = mc.connected && uiState && state !== 'splash';   // the splash has nothing to point at
     cursorEl.style.display = show ? 'block' : 'none';
     let el = null;
     if (show) {
@@ -1186,7 +1222,15 @@
       if (P('up')) moveSel(-1); if (P('down')) moveSel(1);
       if (P('left')) moveDiff(-1); if (P('right')) moveDiff(1);
       if (P('one')) setTab(sel.tab === 'campaign' ? 'free' : 'campaign');
-      if (P('a')) { if (hoverEl) activate(hoverEl); else act('play'); }
+      // pointing is rough: HOLD on a locked stage only says so (it would leave Play dead), and HOLD
+      // on the stage already picked plays it, so "point, HOLD, HOLD" is the whole way in
+      if (P('a')) {
+        const lockedStage = hoverEl && hoverEl.dataset.stage !== undefined && !LG.stageUnlocked(+hoverEl.dataset.stage, store.stars);
+        const picked = hoverEl && hoverEl.classList.contains('sel') && (hoverEl.dataset.stage !== undefined || hoverEl.dataset.song !== undefined);
+        if (lockedStage) { toast('Locked: earn a star on the stage before it'); synth.sfxUi('back'); }
+        else if (picked || !hoverEl) act('play');
+        else activate(hoverEl);
+      }
     } else if (state === 'calib') {
       if (P('center') || P('a')) confirmCalib();
       if (P('b')) setScreen('menu');
@@ -1216,33 +1260,66 @@
   let hintKey = '';
   function renderHint() {
     const el = $('mhint');
-    const K = keyWords(), ph = mc.connected;
+    const K = keyWords(), ph = phoneLive();
     const kb = (k, t) => '<span><kbd>' + k + '</kbd>' + t + '</span>';
     let h = '';
-    if (state === 'splash') h = ph ? kb(K.a, 'begin') : kb('Click', 'begin');
-    else if (state === 'menu') h = ph ? kb('Point', 'choose') + kb(K.a, 'select') : kb('Click', 'choose') + kb('Enter', 'play');
+    if (state === 'splash') h = ph ? kb(K.a, 'begin') : '';   // without a phone the splash's own lines say it
+    else if (state === 'menu') h = ph ? kb('Point', 'choose') + kb(K.a, 'pick, again to play') : kb('Click', 'choose') + kb('Enter', 'play');
     else if (state === 'calib') h = ph ? kb(K.center, 'aim set, start') + kb(K.b, 'back') : kb('Click', 'start') + kb('Esc', 'back');
     else if (state === 'pause') h = ph ? kb('Point', 'choose') + kb(K.a, 'select') + kb(K.b, 'resume') : kb('Click', 'choose') + kb('Esc', 'resume');
     else if (state === 'results') h = ph ? kb('Point', 'choose') + kb(K.a, 'select') + kb(K.b, 'menu') : kb('Click', 'choose') + kb('Esc', 'menu');
     else if (state === 'settings') h = ph ? kb('Point', 'choose') + kb(K.a, 'change') + kb(K.b, 'back') : kb('Click', 'change') + kb('Esc', 'back');
-    const key = state + '|' + h;
+    const web = webPhones(), qr = qrOn();
+    const key = state + '|' + h + '|' + web + qr + gateOn + mc.via + (game && game.lost);
     if (key === hintKey) return;
     hintKey = key;
     el.innerHTML = h;
     el.classList.toggle('hidden', !h);
-    $('splashPress').textContent = ph ? 'Press ' + K.a + ' to begin' : 'Click or press any key to begin';
-    $('pauseTip').innerHTML = ph ? '<b>' + K.center + '</b> re-aims the blade any time.' : 'In game, the mouse aims the blade.';
+    // splash: the scan card leads; an app phone (Bluetooth) needs no code, and with no relay there is none
+    const app = appPhone();
+    $('sScan').classList.toggle('hidden', app);
+    $('splashPress').classList.toggle('hidden', !app && qr);
+    $('splashPress').textContent = app ? 'Press ' + K.a + ' to begin' : 'Click or press any key to begin';
+    $('sAlt').classList.toggle('hidden', app || web);
+    $('sMouse').classList.toggle('hidden', !qr);
+    $('sApp').innerHTML = qr ? 'Mimic app on Android: pair it over Bluetooth, pick <b>Grip</b>.' : 'Mimic on your phone: pick <b>Grip</b>, pair over Bluetooth. Hold it like a hilt.';
+    $('pauseTip').innerHTML = game && game.lost ? lostText(game.lost) : ph ? '<b>' + K.center + '</b> re-aims the blade any time.' : 'In game, the mouse aims the blade.';
+    $('pauseScan').classList.toggle('hidden', !(game && game.lost === 'browser'));
+    // the phone's own key names, also before it plays (the QR asks for Grip: HOLD / B / CENTRE)
+    const PK = mc.via === 'browser' ? K : { a: 'HOLD', b: 'B', center: 'CENTRE' };
+    phoneHint(gateOn ? 'Click the computer screen once to turn the music on' : PHONE_HINTS[state] ? PHONE_HINTS[state](PK) : '');
   }
+  const webPhones = () => !!window.MimicLink && MimicLink.phones().some(p => !p.guest);
+  /** One line on a browser phone's own screen (mimic-link): what to do on this screen, in its key names. */
+  const PHONE_HINTS = {
+    splash: K => 'Press ' + K.a + ' to begin',
+    menu: K => 'Point at a stage, press ' + K.a + ' twice to play it',
+    calib: K => 'Point at the middle of the screen, press ' + K.center,
+    play: K => 'Slash each block the way its arrow points · ' + K.b + ' pauses',
+    pause: K => 'Point at a button, press ' + K.a + ' · ' + K.b + ' resumes',
+    settings: K => 'Point at ◀ or ▶, press ' + K.a + ' · ' + K.b + ' goes back',
+    results: K => 'Point at a button, press ' + K.a,
+  };
+  let lastPhoneHint = null;
+  function phoneHint(text) {
+    if (!window.MimicLink || !MimicLink.hint || text === lastPhoneHint) return;
+    lastPhoneHint = text;
+    MimicLink.hint(null, text);   // one player: every phone (Pad mode hides it anyway)
+  }
+  const lostText = via => '<b>Your phone stopped sending.</b> ' + (via === 'browser'
+    ? 'Wake it up and keep this game open on it (or scan the code again), then Resume.'
+    : 'Open Mimic again and reconnect over Bluetooth, then Resume.');
 
   // controller status chip
   const chip = $('chip');
   let chipSrc = null;
   function updateChip() {
-    const src = mc.source + '|' + mc.mode;
+    const live = phoneLive(), src = mc.source + '|' + mc.mode + '|' + live;
     if (chipSrc === src) return;
     chipSrc = src;
-    chip.classList.toggle('on', mc.connected);
-    chip.querySelector('span').textContent = mc.connected ? keyWords().dev + ' connected' : 'No phone: mouse';
+    chip.classList.toggle('on', live);
+    chip.classList.toggle('warn', mc.connected && !live);   // a browser phone that went quiet
+    chip.querySelector('span').textContent = live ? keyWords().dev + ' connected' : mc.connected ? 'Phone not sending' : 'No phone: mouse';
     renderHint();
     if (state === 'menu') renderMenu();
     if (state === 'calib') renderCalib();
@@ -1279,6 +1356,12 @@
     mc.update(now);
     updateChip();
     phoneUi();
+    // a phone that stops mid-song (screen locked, page closed, link lost) pauses the song instead of
+    // handing the blade to the mouse
+    if (game && phoneLive()) { game.via = mc.via; game.offT = 0; game.lost = null; }
+    else if (state === 'play' && game && game.via && (game.offT += dt) > 0.6) { game.lost = game.via; game.offT = 0; pauseGame(); }
+    updateGate();
+    if ((uiT += dt) > 0.25) { uiT = 0; renderHint(); }   // phones joining, the relay answering
     if (state === 'play' && mc.source === 'mouse' && mc.pressed('home')) pauseGame();
 
     updateBlade(dt, nowS);

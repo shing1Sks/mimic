@@ -57,6 +57,10 @@
   // ---------------------------------------------------------------------------------
   // Controllers and seats
   const mc = new MimicController();
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, and its keys
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Chak De Fatte Cricket', accent: '#FFC24D',
+    how: 'Hold it like a bat handle, top of the phone up. Your thumb works the big HOLD key.',
+    labels: { a: 'hold to bowl · picks in menus', b: 'pause · back', one: 'swap roles in the lobby', center: 'tap with the bat forward to align' } });
   const slotCtrls = [];
   function slotCtrl(n) { if (!slotCtrls[n]) slotCtrls[n] = new MimicController({ slot: n }); return slotCtrls[n]; }
   class KeyPad extends MimicController { _findPad() { return null; } }
@@ -117,7 +121,7 @@
   // judged against what they saw: their picture runs MimicRoom.delayFor() ms behind the game.
   const room = { seat: -1, guest: null, kind: null, wide: false, wg: 0, cw: -1, ch: -1, t: 0 };
   if (window.MimicRoom && !GUEST) {
-    MimicRoom.host({ game: 'cricket', join: !!(window.MimicSync && CK.Net), mirror: ['title', 'solo', 'lobby', 'pause', 'break', 'end', 'flash'], mirrorChildren: ['hud'],
+    MimicRoom.host({ game: 'cricket', join: !!(window.MimicSync && CK.Net), mirror: ['title', 'solo', 'howto', 'lobby', 'pause', 'break', 'end', 'flash'], mirrorChildren: ['hud'],
       audio: () => { AU.init(); return AU.state.ctx ? { ctx: AU.state.ctx, node: AU.state.master } : null; },
       onViewer: () => sendSettings() });
     MimicRoom.on('change', () => { room.t = 0; if (G.screen === 'lobby') renderOnline(); });
@@ -127,6 +131,8 @@
     room.t -= dt;
     if (room.t > 0) return;
     room.t = 0.4;
+    // (debug, the promo renders: G.forceSeat = n draws this screen as an online room whose seat n is far away)
+    if (G.forceSeat != null) { room.seat = G.forceSeat; room.kind = 'state'; return; }
     room.seat = -1; room.guest = null; room.kind = null;
     if (!window.MimicRoom || !MimicRoom.active || !window.MimicLink) return;
     const ps = MimicLink.phones();
@@ -1213,7 +1219,8 @@
   function walkFrame(dt) {
     const W = G.walk;
     W.t += dt;
-    const skip = skipKey;
+    // a phone's HOLD skips it too, like the replays and cutaways (a phone-only player has no Space)
+    const skip = skipKey || seats.some(x => x.kind === 'phone' && x.mc && x.mc.pressed('a'));
     skipKey = false;
     if (skip && W.t > 0.4) { W.t = W.dur; W.skipped = true; }
     // after a wicket the man who is out walks off, helmet off in his hand, head down, crossing the new batter on his way in
@@ -2274,7 +2281,7 @@
     const bs = bowlSeat(), ts = batSeat();
     let bp = '', tp = '';
     if (bs.kind !== 'cpu') {
-      if (G.walk) bp = 'The batter is walking in · <b>Space</b> skips';
+      if (G.walk) bp = `The batter is walking in · <b>${bs.kind === 'phone' ? keyA(bs.mc) : 'Space'}</b> skips`;
       else if (G.phase === 'ready') bp = (opt('aim') === 'ON' ? (G.aimRef ? 'Tilt to move the marker, ' : 'Hold the phone still, ') : '') + `<b>hold ${keyA(bs.mc)}</b> to run in`;
       else if (G.phase === 'runup') bp = `Whip your arm over, <b>let go of ${keyA(bs.mc)}</b> as it comes over`;
       else bp = G.phase === 'runup' ? 'Whip it over…' : 'Wrist twist = spin · wrist turned = swing';
@@ -2283,6 +2290,16 @@
     else tp = 'Computer batting';
     $('prompt-bowl').innerHTML = `<em style="background:${tcol(inn().bowl)}">${seats[inn().bowl].name}</em> ${bp}`;
     $('prompt-bat').innerHTML = `<em style="background:${tcol(inn().bat)}">${seats[inn().bat].name}</em> ${tp}`;
+    // the same words on each browser phone's own screen
+    phoneHint(bs, bs.kind !== 'cpu' ? 'Bowling: ' + bp : '');
+    phoneHint(ts, ts.kind !== 'cpu' ? 'Batting: ' + tp : '');
+  }
+  /** One line on a browser phone's screen (mimic-link MimicLink.hint); the app's phones have no screen for it. */
+  function phoneHint(seat, text) {
+    const c = seat && seat.mc;
+    if (!window.MimicLink || !c || c.via !== 'browser' || c.padIndex == null) return;
+    if (seat.mc === seats[0].mc && seat.mc === seats[1].mc && seat === bowlSeat()) return;   // one phone, both seats (nets): the batter's line wins
+    MimicLink.hint(c.padIndex, text);
   }
 
   // ---------------------------------------------------------------------------------
@@ -2290,8 +2307,11 @@
   function showScreen(name) {
     G.screen = name || 'game';
     $('bubble').classList.remove('on');
-    ['title', 'lobby', 'pause', 'break', 'end', 'solo'].forEach(n => $(n).classList.toggle('hidden', n !== name));
-    if (name === 'title' || name === 'lobby' || name === 'solo') $('hud').classList.add('hidden');
+    ['title', 'lobby', 'pause', 'break', 'end', 'solo', 'howto'].forEach(n => $(n).classList.toggle('hidden', n !== name));
+    // browser phones: what to do on this screen (in a match, prompts() speaks for each player)
+    if (window.MimicLink && MimicLink.hint && !GUEST) MimicLink.hint(null, name === 'lobby' ? 'Press HOLD to take a seat'
+      : name ? 'Point at a button on the screen and press HOLD · B goes back' : '');
+    if (name === 'title' || name === 'lobby' || name === 'solo' || name === 'howto') $('hud').classList.add('hidden');
     refreshFocus();
   }
   function toTitle() {
@@ -2305,14 +2325,14 @@
     if (!G.inGame || G.phase === 'over') return;
     G.paused = v;
     if (v) $('bubble').classList.remove('on');
-    $('pause-hint').innerHTML = why || 'Phone drifted? Point it at the screen and press <b>CENTRE</b> (or hold Vol Up).';
+    $('pause-hint').innerHTML = why || `Bat pointing the wrong way? Hold it forward and press <b>${keyC(seats.find(x => x.kind === 'phone') ? seats.find(x => x.kind === 'phone').mc : mc)}</b>.`;
     showScreen(v ? 'pause' : null);
   }
-  const menuFocus = { title: 0, opts: 0, solo: 0, pause: 0, end: 0, break: 0 };
+  const menuFocus = { title: 0, opts: 0, solo: 0, howto: 0, pause: 0, end: 0, break: 0 };
   function activeMenu() {
     if (G.screen === 'lobby') return null;
     if (G.screen === 'title') return G.panel === 'opts' ? 'opts' : 'title';
-    if (['solo', 'pause', 'end', 'break'].includes(G.screen)) return G.screen;
+    if (['solo', 'howto', 'pause', 'end', 'break'].includes(G.screen)) return G.screen;
     return null;
   }
   const menuItems = n => Array.from($(n + '-menu').querySelectorAll('.mi')).filter(el => el.offsetParent !== null);
@@ -2332,7 +2352,7 @@
   function refreshOpts() {
     document.querySelectorAll('.mi.opt').forEach(el => { el.querySelector('b').textContent = optLabel(el.dataset.opt); });
     AU.setMuted(opt('sound') === 'OFF'); AU.setVolume(opt('vol'));
-    $('quick-sub').textContent = `${optLabel('overs').toLowerCase()} · ${opt('wkts')} wickets`;
+    $('quick-sub').textContent = `vs computer · ${optLabel('overs').toLowerCase()}`;
   }
   function changeOpt(k, d) {
     const n = OPTS[k].vals.length;
@@ -2366,7 +2386,8 @@
     else if (act === 'solo') { showScreen('solo'); menuFocus.solo = 0; refreshFocus(); }
     else if (act === 'nets-bat' || act === 'nets-bowl' || act === 'cpu-match') startSolo(act);
     else if (act === 'options') setPanel('opts');
-    else if (act === 'back') { if (G.screen === 'solo') toTitle(); else setPanel('main'); }
+    else if (act === 'howto') { showScreen('howto'); menuFocus.howto = 0; refreshFocus(); }
+    else if (act === 'back') { if (G.screen === 'solo' || G.screen === 'howto') toTitle(); else setPanel('main'); }
     else if (act === 'resume') setPaused(false);
     else if (act === 'restart') { G.walk = null; G.cutaway = null; G.pendingWalk = false; G.drs = null; drsGroup.visible = false; $('drs').classList.remove('on'); const k = G.kind; G.replay = null; G.ending = null; $('replay-bug').classList.remove('on'); startMatch(k); }
     else if (act === 'quit') toTitle();
@@ -2394,7 +2415,7 @@
   function menuSide(d) { const m = activeMenu(); if (!m) return; const el = menuItems(m)[menuFocus[m]]; if (el && el.dataset.opt) changeOpt(el.dataset.opt, d); else navMenu(d); }
   function menuBack() {
     const m = activeMenu();
-    if (m === 'opts') { SFX.ui('back'); setPanel('main'); } else if (m === 'solo') { SFX.ui('back'); toTitle(); } else if (m === 'pause') setPaused(false);
+    if (m === 'opts') { SFX.ui('back'); setPanel('main'); } else if (m === 'solo' || m === 'howto') { SFX.ui('back'); toTitle(); } else if (m === 'pause') setPaused(false);
   }
   addEventListener('keydown', e => {
     if (GUEST) return;
@@ -2426,7 +2447,7 @@
     lobby.keyJoin = lobby.keyLeave = lobby.keySwap = false;
     return list;
   }
-  function openLobby() { lobby.st = LB.createLobby(2); lobby.guard = 0.35; showScreen('lobby'); renderLobby([]); if (window.MimicLink) MimicLink.start().then(renderOnline); renderOnline(); }
+  function openLobby() { lobby.st = LB.createLobby(2); lobby.guard = performance.now() + 350; showScreen('lobby'); renderLobby([]); if (window.MimicLink) MimicLink.start().then(renderOnline); renderOnline(); }
   /** The lobby's online-room box: the friend's link, and who is watching from where. */
   function renderOnline() {
     const box = $('online'), u = window.MimicRoom ? MimicRoom.inviteUrl() : '';
@@ -2455,20 +2476,25 @@
         const sp = c ? clamp(c.angularSpeed / 14, 0, 1) : 0;
         el.querySelector('.s-bar i').style.width = (sp * 100).toFixed(0) + '%';
       } else {
-        el.querySelector('.s-state').textContent = 'PRESS TO JOIN';
-        el.querySelector('.s-help').innerHTML = `Grip: <b>${joinKey()}</b> · Wand: <b>A</b> · keyboard: <kbd>Space</kbd>`;
+        // a phone that is connected but not seated yet only needs to press; otherwise it starts with a scan
+        const waiting = inputs.some(p => p.kind === 'phone' && !sl.some(x => x && x.id === p.id));
+        el.querySelector('.s-state').textContent = waiting ? `PRESS ${joinKey().toUpperCase()} TO JOIN` : qrOn() ? 'SCAN TO JOIN' : 'PRESS TO JOIN';
+        el.querySelector('.s-help').innerHTML = qrOn() ? `Scan, tap <b>START</b>, then press <b>${joinKey()}</b> · keyboard: <kbd>Space</kbd>`
+          : `Grip: <b>${joinKey()}</b> · Wand: <b>A</b> · keyboard: <kbd>Space</kbd>`;
         el.querySelector('.s-bar i').style.width = '0%';
       }
     }
     const full = sl.every(Boolean), phones = inputs.filter(p => p.kind === 'phone').length;
     $('lobby-status').innerHTML = full
       ? `Both in. <b>Hold ${joinKey()}</b> to start <span class="hold"><i style="width:${(lobby.st.hold / LB.HOLD_TO_START * 100).toFixed(0)}%"></i></span>`
-      : phones < 2 ? `${phones} of 2 phones connected. Open Mimic in Grip mode${qrOn() ? ' (or scan the code)' : ''}, then press <b>${joinKey()}</b>.` : `Press <b>${joinKey()}</b> on each phone to take a seat.`;
+      : phones < 2 ? `${phones} of 2 phones connected. ${qrOn() ? 'Scan the code with each phone' : 'Open Mimic in Grip mode on each phone'}, then press <b>${joinKey()}</b> on it.` : `Press <b>${joinKey()}</b> on each phone to take a seat.`;
     $('lobby-start').classList.toggle('dim', !full);
   }
   function lobbyFrame(dt) {
     const inputs = lobbyInputs();
-    if (lobby.guard > 0) { lobby.guard -= dt; inputs.forEach(p => { p.a = p.b = p.one = false; }); }
+    // the press that opened the lobby must not also take a seat: ignore presses for 0.35 s of real time
+    // (frame time is clamped, so on a slow PC a frame-counted guard swallowed the first real press)
+    if (performance.now() < lobby.guard) inputs.forEach(p => { p.a = p.b = p.one = false; });
     for (const e of LB.stepLobby(lobby.st, inputs, dt)) {
       if (e.type === 'join') { SFX.ui('ok'); AU.resume(); }
       else if (e.type === 'leave') SFX.ui('back');
@@ -2531,21 +2557,39 @@
     if (mc.pressed('b')) { if (G.paused) setPaused(false); else menuBack(); }
   }
   let ctrlKey = '';
-  /** Is the scan-to-join QR available here (mimic-link hides it when there is no relay)? */
-  const qrOn = () => { const e = document.querySelector('.mimic-scan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /** Is the scan-to-play card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = () => { const e = $('t-scan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /**
+   * The title's phone line. A browser phone is shown by the scan card itself; the line speaks for the
+   * Mimic app (Bluetooth) and for a page with no QR. The app's vibration needs a click (WebHID), so its
+   * status shows only with an app phone.
+   */
   function updateCtrlStatus() {
-    const k = isPhone(mc) + ctrlMode(mc) + mc.via + qrOn();
+    const app = isPhone(mc) && mc.via !== 'browser';
+    const web = (isPhone(mc) && mc.via === 'browser') || (!!window.MimicLink && MimicLink.phones().length > 0);   // the card shows browser phones
+    const live = window.MimicLink ? MimicLink.phones().filter(p => p.live && !p.guest).length : 0;
+    const k = [app, web, ctrlMode(mc), qrOn(), Math.min(live, 2)].join();
     if (k === ctrlKey) return;
+    // a second phone just came in on the title: two players want MULTIPLAYER, so point there
+    if (live >= 2 && !ctrlKey.endsWith(',2') && G.screen === 'title' && G.panel === 'main') { menuFocus.title = 1; refreshFocus(); }
     ctrlKey = k;
+    $('t-scan').dataset.ready = live >= 2 ? 'Two phones in: pick <b>MULTIPLAYER</b> (point at it and press <b>HOLD</b>)'
+      : 'Press <b>HOLD</b> on your phone to play, or click <b>PLAY</b>';
     const el = $('title-ctrl');
     el.classList.toggle('phone', isPhone(mc));
-    el.querySelector('span').textContent = isPhone(mc) ? 'Phone connected · ' + (ctrlMode(mc) === 'grip' ? 'Grip' : 'Wand') : 'Using mouse';
-    el.querySelector('small').innerHTML = isPhone(mc) ? `Point at a button, <b>${mc.keyName('a')}</b> picks.` : 'Open Mimic on your phone in <b>Grip</b> mode' + (qrOn() ? ', or scan the code.' : '.');
+    el.classList.toggle('hidden', web);              // the card already says it, louder
+    $('t-scan').classList.toggle('hidden', app);      // an app phone is playing: no need for a code
+    $('t-app').classList.toggle('hidden', app || web || !qrOn());
+    $('rumble-status').classList.toggle('hidden', !app);
+    el.querySelector('span').textContent = app ? 'Mimic app connected · ' + (ctrlMode(mc) === 'grip' ? 'Grip' : 'Wand') : 'No phone yet';
+    el.querySelector('small').innerHTML = app ? `Point at a button, <b>${mc.keyName('a')}</b> picks.`
+      : qrOn() ? 'Scan the code with your phone, or click <b>PLAY</b> to use the mouse.' : 'Open Mimic on your phone in <b>Grip</b> mode, or click <b>PLAY</b> to use the mouse.';
     document.querySelectorAll('[data-web]').forEach(x => { if (x.dataset.app == null) x.dataset.app = x.innerHTML; x.innerHTML = ctrlMode(mc) === 'grip' && mc.via === 'browser' ? x.dataset.web : x.dataset.app; });
   }
   let rumbleAsked = false;
   function askRumble() {
-    if (rumbleAsked || G.inGame) return;
+    // only the Mimic app's phone needs Chrome's device picker (WebHID); a browser phone vibrates by itself
+    if (rumbleAsked || G.inGame || !(isPhone(mc) && mc.via !== 'browser')) return;
     rumbleAsked = true;
     Promise.resolve().then(() => mc.enableRumble()).then(ok => { $('rumble-status').textContent = ok ? 'Vibration on' : 'Vibration off: allow Mimic when Chrome asks'; $('rumble-status').classList.toggle('on', !!ok); }, () => {});
   }
@@ -2564,7 +2608,12 @@
     for (const s of seats) {
       if (s.kind !== 'phone') continue;
       s.offT = s.input.S.on ? 0 : (s.offT || 0) + dt;
-      if (s.offT > 1.2) { s.offT = 0; setPaused(true, `<b>${s.name}'s phone</b> stopped sending. Reconnect it (Mimic, Grip mode), then resume.`); return; }
+      if (s.offT > 1.2) {
+        s.offT = 0;
+        const web = s.mc && s.mc.via === 'browser';
+        setPaused(true, `<b>${s.name}'s phone</b> stopped sending. ` + (web ? 'Wake it up and keep the game page open on it (or scan the code again), then resume.' : 'Reconnect it (Mimic, Grip mode), then resume.'));
+        return;
+      }
     }
     G.phaseT += dt;
     if (G.celebrate) G.celebrate.t += dt;
@@ -2627,6 +2676,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     const rdt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+    const realDt = Math.min(0.25, Math.max(0, (now - lastNow) / 1000));   // unclamped-ish: menus that count real time
     lastNow = now;
     fpsWin.push(rdt); if (fpsWin.length > 120) fpsWin.shift();
     if (rdt > 0) dynResolution(rdt);
@@ -2635,7 +2685,7 @@
     updateCtrlStatus();
     if (!wandCursor && window.MimicCursor) wandCursor = MimicCursor.create(mc, { visible: () => !!activeMenu() });
     phoneButtons(wandCursor ? wandCursor.update() : false);
-    if (G.screen === 'lobby') lobbyFrame(rdt);
+    if (G.screen === 'lobby') lobbyFrame(realDt);   // hold-to-start in real time, even at a low frame rate
     roomFrame(rdt); sizeCanvas();
     let F = null;
     if (G.replay) {

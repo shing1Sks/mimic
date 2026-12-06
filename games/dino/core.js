@@ -93,9 +93,21 @@
   // The phone: aim is the change in where it points since last frame, applied 1:1 (Aim.step), so
   // it adds to the mouse and stays exact after an align. Raw: no smoothing, no assist.
   const mc = typeof MimicController === 'function' ? new MimicController() : null;
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, and its Grip keys
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Ironfern', accent: '#F2B33D',
+    how: 'Hold it like a pistol and point it at the screen: the crosshair follows. HOLD fires.',
+    labels: { a: 'hold to fire · picks in menus', b: 'tap to reload · back', one: 'not used here', center: 'aim at the screen centre, tap to align · hold: pause' } });
   const phone = {
     mc, last: null, settle: 0, fireLock: false,
     get connected() { return !!(mc && mc.connected && mc.source === 'phone'); },
+    /** Sending right now. A browser phone whose page is closed goes away, but one whose screen went
+     * off keeps its last sample (and stays "connected"): its samples stop, so look at their age. */
+    live() {
+      if (!phone.connected) return false;
+      if (mc.via !== 'browser') return true;
+      const g = navigator.getGamepads()[mc.padIndex];
+      return !!g && performance.now() - (g.timestamp || 0) < 1200;
+    },
     read(f) {
       if (!mc) return;
       mc.update();
@@ -116,6 +128,9 @@
       phone.last = now;
       // a held Vol Down that started a mission does not fire until it is let go once
       if (phone.fireLock && !mc.isDown('a')) phone.fireLock = false;
+      // the phone's own Vol Down / HOLD, for "press it anywhere" on the title and briefing (a mouse
+      // click there is a click on a button, never a confirm: "← Title" must not bounce back)
+      f.phoneConfirm = mc.pressed('a');
       for (const a in PHONE) {
         const b = PHONE[a];
         if (a === 'fire' && phone.fireLock) continue;
@@ -185,6 +200,7 @@
         // with a phone the mouse is not needed; pointer lock still helps the mouse, where allowed
         Input.lock(); call('Audio', 'resume');
         if (phone.connected && mc.isDown('a')) phone.fireLock = true;
+        if (prev === 'briefing') { lost.had = false; lost.t = 0; }   // a new mission: only a phone that aims in it counts
       } else if (state !== 'loading') Input.unlock();
       call('Hud', 'showScreen', state, data, prev);
       DH.bus.emit('state', { state, prev, data });
@@ -336,6 +352,8 @@
   const MENUS = { title: 1, select: 1, briefing: 1, pause: 1, results: 1, settings: 1 };
   // the phone's long Vol Up hold: how long `center` has been held, and the aim before its align
   const hold = { t: 0, preAlign: null, latch: false };
+  // the phone that aims stopped sending mid-mission: had = a phone was aiming this mission, web = it was a browser phone
+  const lost = { had: false, t: 0, web: false };
   // the last attack: a dodge steps away from the animal that is attacking (cosmetic: any dodge in
   // the window counts), instead of alternating sides
   let lastAttack = null;
@@ -361,7 +379,12 @@
     if (ctx.state === 'play') {
       hold.t = f.centerHeld ? hold.t + rdt : 0;
       if (!f.centerHeld) hold.latch = false;
+      // page closed, screen off, app gone: pause rather than leave the player unarmed in front of a raptor
+      let gone = false;
+      if (phone.live()) { lost.had = true; lost.t = 0; lost.web = mc.via === 'browser'; }
+      else if (lost.had && (lost.t += rdt) > 0.4) { lost.had = false; lost.t = 0; gone = true; }
       if (f.pressed.pause) { Core.go('pause'); }
+      else if (gone) { Core.go('pause', { lost: true, web: lost.web }); }
       else if (hold.t >= PAUSE_HOLD && !hold.latch) {
         hold.latch = true;
         if (hold.preAlign) ctx.aim = hold.preAlign; // the hold meant pause, not align
@@ -385,7 +408,7 @@
       } else if (f.pressed.reload) {
         const back = { select: 'title', briefing: 'select', results: 'select', settings: 'select' }[ctx.state];
         if (back) Core.go(back);
-      } else if (f.phone && !clicked && f.pressed.confirm) {
+      } else if (f.phone && !clicked && f.phoneConfirm) {
         const next = { title: 'select', briefing: 'play' }[ctx.state];
         if (next) Core.go(next);
       }

@@ -44,7 +44,6 @@
     const ph = DH.Input && DH.Input.phone, on = !!(ph && ph.connected);
     if (document.body.classList.contains('phone') !== on) document.body.classList.toggle('phone', on);
   }
-  const ALIGN_TIP = `${esc('Hold the phone the way you like, point it at the centre of the screen, then press CENTRE on the phone')}${sw(' (or hold VOL UP)', '')}. Do it again any time the crosshair feels off.`;
   const PAIR_TIP = 'On your phone: open Mimic, choose <b>Grip</b>, and pair over Bluetooth. The phone is read as a motion controller: just point it.';
   /** Mimic family hint bar: what the Grip (and the mouse) does on each screen. */
   const kb = (k, t) => `<span><kbd>${k}</kbd>${t}</span>`;
@@ -57,6 +56,20 @@
     results: kb(VD + km(' / click'), 'choose') + kb(VU + km(' / R'), 'missions'),
     settings: kb('Point + ' + VD + km(' / click'), 'change') + kb(VU + km(' / R'), 'done'),
   };
+  // the same, as one line on a browser phone's own screen (mimic-link MimicLink.hint; the app has no screen for it)
+  const PHONE_HINTS = {
+    title: 'Press HOLD to start',
+    select: 'Point at a mission and press HOLD · B goes back',
+    briefing: 'Press HOLD to begin · B: missions',
+    pause: 'Point at a button and press HOLD · B resumes',
+    results: 'Point at a button and press HOLD · B: missions',
+    settings: 'Point at a setting and press HOLD · B: done',
+  };
+  function phoneHint(text) {
+    if (!window.MimicLink || !MimicLink.hint || text === H.phoneHint) return;
+    H.phoneHint = text;
+    MimicLink.hint(null, text);
+  }
   function family(state) {
     let b = $('mbadge'), h = $('mhint');
     if (!b) {
@@ -67,14 +80,18 @@
     badge();
     h.innerHTML = HINTS[state] || '';
     h.classList.toggle('hidden', !HINTS[state]);
+    if (state !== 'play') phoneHint(PHONE_HINTS[state] || '');
+    if (state === 'title') { H.tiKey = ''; titleStatus(); }   // the title decides its own bar (no phone: none)
   }
   /** The badge says what is driving the game: the phone (Grip / Wand) or mouse + keys. */
   function badge() {
     const b = $('mbadge'); if (!b) return;
     const ph = DH.Input && DH.Input.phone, mc = ph && ph.mc;
-    const t = ph && ph.connected ? (mc.mode === 'grip' ? 'Grip connected' : 'Wand connected') : 'No phone: mouse + keys';
+    const on = !!(ph && ph.live && ph.live());   // a phone gone quiet (screen off) is not shown as connected
+    const t = on ? (mc.mode === 'grip' ? 'Grip connected' : 'Wand connected') : ph && ph.connected ? 'Phone not sending' : 'No phone: mouse + keys';
     const s = b.querySelector('span'); if (s.textContent !== t) s.textContent = t;
-    b.classList.toggle('on', !!(ph && ph.connected));
+    b.classList.toggle('on', on);
+    b.classList.toggle('warn', !on && !!(ph && ph.connected));
   }
   const stars = (n, max) => { let s = ''; for (let i = 0; i < (max || 3); i++) s += `<i class="${i < n ? 'on' : ''}">&#9733;</i>`; return `<span class="stars">${s}</span>`; };
   const fmtT = s => { s = Math.max(0, Math.ceil(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -223,7 +240,7 @@
     ctx = c || ctx;
     phoneMode();
     if (H.web !== webGrip()) applyWeb();   // controller changed: swap Vol keys <-> browser buttons
-    if (ctx && ctx.state !== 'play') badge();
+    if (ctx && ctx.state !== 'play') { badge(); titleStatus(); pauseStatus(); }
     if (!ctx || ctx.state !== 'play') return;
     const W = DH.Weapons || {}, w = W.current, p = ctx.player || {}, M = DH.Missions && DH.Missions.state;
     const aim = ctx.aim || { cx: 0, cy: 0 };
@@ -296,6 +313,8 @@
     }
     if (!pr && H.flash) { if (t < H.flash.until) pr = { cls: 'flash', word: H.flash.text }; else H.flash = null; }
     if (!pr && H.needAlign && t - H.playT < 7) pr = { cls: 'hint small', ctl: 'align', word: 'POINT AT THE CENTRE, THEN ALIGN' };
+    phoneHint(H.needAlign && t - H.playT < 7 ? 'Point at the centre of the screen, then tap CENTRE'
+      : 'Crosshair off? Point at the screen centre, tap CENTRE');
     if (!pr && needReload) pr = { cls: 'hint', ctl: 'reload', word: 'RELOADING' };
     if (!pr && M && M.mode === 'stand' && w && w.id === 'marksman' && !scoped && M.t < 25) pr = { cls: 'hint small', ctl: 'scope', word: 'SCOPE' };
     if (pr) {
@@ -336,32 +355,65 @@
   function onClick(id, f) { const n = $(id); if (n) n.addEventListener('click', e => { e.stopPropagation(); f(e); }); }
 
   function renderTitle() {
+    // the scan card is the way in (a phone in hand, no app); the Mimic app and the mouse come second.
+    // titleStatus() swaps what shows as phones come and go.
     $('title').innerHTML = `
       <div class="ti-wrap">
         <div class="ti-main">
           <div class="brand"><div class="logo">IRONFERN</div><div class="tag">Halcyon Biotech containment failure &middot; day 41</div></div>
           <p class="premise">The park fell six weeks ago. Hold your ground, reach the survivors, put down what owns the island.</p>
+          <ul class="ti-how">
+            <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span><b>Your phone is the gun</b> point it at the screen, 1:1, no aim assist</span></li>
+            <li><svg viewBox="0 0 24 24"><path d="M3 17h18M6 17V9h8l3 4v4"/><circle cx="8" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span><b>You never walk</b> hold positions, the jeep moves you</span></li>
+            <li><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 3v4h4"/></svg><span><b>Drifting?</b> point at the centre, tap CENTRE on the phone</span></li>
+          </ul>
           <div class="ti-go">
-            <button class="cta" id="ti-start">${VD}${km(' / click')} to start</button>
-            <div class="mimic-scan" data-mimic-join="grip" data-compact data-label="No app? Scan to play"></div>
+            <button class="cta" id="ti-start">Click to play with the mouse</button>
+            <span class="ti-alt" id="ti-alt">Mimic app on Android? Open it, choose <b>Grip</b> and pair over Bluetooth.</span>
           </div>
         </div>
-        <div class="panel gun">
-          <div class="pn-head"><span class="pn-kicker">Best with Mimic Grip mode</span><span class="pn-title">Hold the phone like a pistol</span></div>
-          <ul class="ti-how">
-            <li><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span><b>Point to aim</b> 1:1, no aim assist</span></li>
-            <li><svg viewBox="0 0 24 24"><path d="M3 17h18M6 17V9h8l3 4v4"/><circle cx="8" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span><b>You never walk</b> hold positions, the jeep moves you</span></li>
-            <li><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 3v4h4"/></svg><span><b>Drifting?</b> point at the centre, ${sw('CENTRE or hold VOL UP', 'press CENTRE')}</span></li>
-          </ul>
-          <div class="ctl-grid">${ORDER_KEYS.map(k => chip(k, 'lg')).join('')}</div>
-          <details class="more"><summary>More</summary>
-            <div class="pair">${PAIR_TIP}</div>
-            <div class="small">${ALIGN_TIP} To pause, keep holding ${sw('VOL UP for about 2 seconds', 'CENTRE for about a second')}${km(', or press Esc')}.${km(' Mouse and keyboard work too (keys shown small).')}</div>
-          </details>
+        <div class="ti-side">
+          <div class="ti-scan" id="ti-scan" data-mimic-join="grip" data-card data-kicker="Play with your phone" data-title="Scan the code with your phone"
+               data-step="Hold it like a pistol, point at the screen" data-ready="Press <b>HOLD</b> on your phone to start"></div>
+          <div class="panel gun hidden" id="ti-gun">
+            <div class="pn-head"><span class="pn-kicker">Best with Mimic Grip mode</span><span class="pn-title">Hold the phone like a pistol</span></div>
+            <div class="ctl-grid">${ORDER_KEYS.map(k => chip(k, 'lg')).join('')}</div>
+            <div class="pair" id="ti-pair">${PAIR_TIP}</div>
+          </div>
         </div>
       </div>`;
     $('title').onclick = () => go('select');
-    $('title').querySelector('details').addEventListener('click', e => e.stopPropagation());
+    // the card is for reading and scanning: a click on it is not "start with the mouse" (its QR opens the bigger code)
+    $('ti-scan').addEventListener('click', e => e.stopPropagation());
+    H.tiKey = '';
+    titleStatus();
+  }
+  /** Is the scan card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = () => { const e = $('ti-scan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /**
+   * The title, by who is holding what. No phone: the scan card, a quiet mouse button and one line for
+   * the app. A browser phone: the card follows it (tap START, then HOLD) and the button names its key.
+   * The Mimic app: no code needed, the key chart instead. No relay: the key chart and the pairing line.
+   */
+  function titleStatus() {
+    if (!ctx || ctx.state !== 'title' || !$('ti-scan')) return;
+    // live: a browser phone whose page closed can linger a few seconds, frozen, before its link drops
+    const ph = DH.Input && DH.Input.phone, mc = ph && ph.mc, on = !!(ph && ph.live && ph.live());
+    const app = on && mc.via !== 'browser';
+    const web = (on && mc.via === 'browser') || (!!window.MimicLink && MimicLink.phones().length > 0);
+    const q = qrOn(), card = q && !app;
+    const k = [app, web, on, q, on ? mc.keyName('a') : ''].join();
+    if (k === H.tiKey) return;
+    H.tiKey = k;
+    $('ti-scan').classList.toggle('hidden', !card);
+    $('ti-gun').classList.toggle('hidden', card);
+    $('ti-pair').classList.toggle('hidden', app);
+    const st = $('ti-start');
+    st.classList.toggle('ghost', !on);
+    st.textContent = on ? mc.keyName('a').toUpperCase() + ' to start' : 'Click to play with the mouse';
+    $('ti-alt').classList.toggle('hidden', !card || web);
+    // the bar under it names the phone's keys: nothing to say before a phone is in hand (the button says click)
+    const h = $('mhint'); if (h) h.classList.toggle('hidden', !on);
   }
   function renderSelect() {
     const list = call('Missions', 'list') || ((DH.Layout && DH.Layout.ORDER) || []).map(id => ({ id, title: DH.Layout.LAYOUT[id].title, blurb: DH.Layout.LAYOUT[id].blurb, best: null }));
@@ -449,12 +501,14 @@
     onClick('st-q', () => { S.quality = (S.quality || 1) >= 1 ? 0.75 : 1; S.qualityLocked = true; save(); paint(); });
     paint();
   }
-  function renderPause() {
+  function renderPause(data) {
     const M = DH.Missions && DH.Missions.state;
+    const lost = !!(data && data.lost);
     $('settings').innerHTML = '';
     $('pause').innerHTML = `
       <div class="panel pause">
         <div class="pn-head"><span class="pn-kicker">${esc(M && M.title ? M.title : 'Ironfern')}</span><span class="pn-title big">Paused</span></div>
+        ${lost ? `<div class="pa-lost" id="pa-lost"><span></span>${data.web ? '<div class="pa-scan" data-mimic-join="grip" data-compact data-label="Page closed? Scan again"></div>' : ''}</div>` : ''}
         <div class="btns eq">
           <button class="cta" id="pa-resume">Resume</button>
           <button class="btn" id="pa-restart">Restart stand</button>
@@ -467,6 +521,22 @@
     onClick('pa-restart', () => { call('Missions', 'retryStand'); go('play'); });
     onClick('pa-missions', () => go('select'));
     wireSettings($('pause'), true);
+    H.lost = lost ? { web: !!data.web, key: '' } : null;
+    pauseStatus();
+  }
+  /** The game paused itself because the phone stopped: say so, and say when it is back. */
+  function pauseStatus() {
+    const n = $('pa-lost'); if (!H.lost || !n) return;
+    const ph = DH.Input && DH.Input.phone, back = !!(ph && ph.live && ph.live());
+    const key = back + (back ? ph.mc.keyName('a') : '');
+    if (key === H.lost.key) return;
+    H.lost.key = key;
+    n.classList.toggle('back', back);
+    n.querySelector('span').innerHTML = back
+      ? `<b>Phone back.</b> Point at <b>Resume</b> and press ${esc(ph.mc.keyName('a').toUpperCase())}, or tap ${esc(ph.mc.keyName('b').toUpperCase())}.`
+      : H.lost.web ? '<b>Your phone stopped sending.</b> Wake it and keep the game page open on it, then resume.'
+        : '<b>Your phone stopped sending.</b> Open Mimic in Grip mode again, then resume.';
+    const sc = n.querySelector('.pa-scan'); if (sc) sc.classList.toggle('hidden', back);
   }
   function renderSettings() {
     $('pause').innerHTML = '';
@@ -520,7 +590,7 @@
     else if (state === 'title') renderTitle();
     else if (state === 'select') renderSelect();
     else if (state === 'briefing') renderBriefing(data);
-    else if (state === 'pause') renderPause();
+    else if (state === 'pause') renderPause(data);
     else if (state === 'settings') renderSettings();
     else if (state === 'results') renderResults(data);
     else if (state === 'play') {

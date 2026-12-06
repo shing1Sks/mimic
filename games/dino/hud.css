@@ -420,3 +420,37 @@ body.phone .kbm { display: none !important; }
 body.phone .kc-dodge { display: none; }
 body.phone .ctl-grid { grid-template-columns: repeat(2, 1fr); }   /* four phone controls: a 2 x 2 grid */
 body.phone .ctl-grid .kc:nth-child(5):last-child { grid-column: auto; }   /* with the flick hidden, four chips fill the 2 x 2 */
+
+/* title, scan first: the scan card (mimic-link data-card) is the way in, in the panels' own dress
+   (square, amber corner brackets); the mouse button goes quiet until a phone is in hand */
+.ti-side { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+#title .ti-wrap { width: min(1260px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.ti-scan { --mml-acc: var(--amber); --mml-q: clamp(150px, 27svh, 224px); }
+.ti-scan .mml-card { position: relative; border-radius: 0; padding: clamp(14px, 2.6svh, 24px) clamp(16px, 1.8vw, 24px); background: var(--panel);
+  border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.ti-scan .mml-card::before, .ti-scan .mml-card::after { content: ''; position: absolute; width: 14px; height: 14px; border: 2px solid var(--amber); pointer-events: none; }
+.ti-scan .mml-card::before { left: -2px; top: -2px; border-right: 0; border-bottom: 0; }
+.ti-scan .mml-card::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+.ti-scan .mml-card .cq { border-radius: 2px; padding: 10px; box-shadow: 0 0 0 1px rgba(242, 179, 61, 0.5), 0 0 34px rgba(242, 179, 61, 0.18); }
+.ti-scan .mml-card .ck { font-size: 11px; letter-spacing: 0.26em; }
+.ti-scan .mml-card .ch { font-size: clamp(19px, 3.3svh, 26px); font-weight: 700; letter-spacing: 0.03em; line-height: 1.15; }
+.ti-scan .mml-card ol { font-size: clamp(13px, 2.1svh, 15px); color: #cdd6c2; }
+.ti-scan .mml-card ol li > b:first-child { border-radius: 0; background: var(--amber-dim); }
+.ti-scan .mml-card .cs, .ti-scan .mml-card .cf { color: var(--dim); opacity: 1; }
+.ti-scan .mml-card .cr { border-radius: 0; }
+.ti-scan .mml-card .cr b { color: var(--amber); }
+.ti-scan .mml-card.on { width: fit-content; min-width: min(360px, 100%); }   /* a phone is in: who, and what to press */
+#title .cta.ghost { background: transparent; color: var(--fg); border: 1px solid rgba(214, 232, 196, 0.32); animation: none; font-size: 13px; letter-spacing: 0.16em; }
+#title .cta.ghost:hover { border-color: var(--amber); color: var(--amber); }
+.ti-alt { font-size: 12.5px; line-height: 1.45; color: var(--dim); max-width: 280px; }
+.ti-alt b, .panel.gun .pair b { color: var(--fg); }
+.panel.gun .pair { border-top: 1px solid var(--line); padding-top: 10px; font-size: 13px; line-height: 1.45; color: var(--dim); }
+.ti-main .ti-how li { font-size: clamp(13px, 2svh, 14.5px); }
+/* the game paused itself: the phone stopped (amber), or it is back (green) */
+.pa-lost { margin: 0 0 clamp(10px, 2svh, 16px); padding: 10px 14px; text-align: left; font-size: 14px; line-height: 1.45; color: var(--fg);
+  background: rgba(242, 179, 61, 0.1); border: 1px solid rgba(242, 179, 61, 0.35); }
+.pa-lost b { color: var(--amber); }
+.pa-lost.back { background: rgba(143, 211, 107, 0.1); border-color: rgba(143, 211, 107, 0.4); }
+.pa-lost.back b { color: var(--green); }
+.pa-lost .pa-scan { margin-top: 8px; }
+@media (max-height: 700px) { .ti-main .ti-how li:nth-child(2) { display: none; } }

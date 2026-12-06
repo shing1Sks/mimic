@@ -70,38 +70,38 @@
 <div id="title" class="screen">
   <div class="t-left">
     <header>
-      <div class="t-kicker">A MIMIC MOTION GAME · TWO PHONES</div>
+      <div class="t-kicker">A MIMIC MOTION GAME</div>
       <h1>CHAK DE <span>FATTE</span></h1>
-      <p class="t-sub">Floodlit cricket. One phone bowls, one phone bats.</p>
+      <p class="t-sub">Floodlit cricket. Your phone is the bat, and the ball.</p>
     </header>
     <div class="menu" id="title-menu">
-      <button class="mi primary" data-act="versus">2 PLAYERS <small>side by side, or online with a friend</small></button>
-      <button class="mi" data-act="solo">SOLO VS COMPUTER <small id="quick-sub">2 each · 3 wickets</small></button>
-      <button class="mi" data-act="options">OPTIONS <small>match, controls, hands, sound, graphics</small></button>
+      <button class="mi primary" data-act="solo">PLAY <small id="quick-sub">vs computer · 2 each</small></button>
+      <button class="mi" data-act="versus">MULTIPLAYER <small>two phones · here or online</small></button>
+      <button class="mi" data-act="options">SETTINGS <small>overs, teams, sound</small></button>
+      <button class="mi minor" data-act="howto">HOW TO PLAY</button>
     </div>
     <div class="menu hidden" id="opts-menu">
       <div class="opts-grid" id="opts-grid"></div>
       <button class="mi back" data-act="back">&#9664; BACK</button>
     </div>
     <div class="t-connect">
-      <div id="title-ctrl" class="ctrl-status"><i></i><span>Using mouse</span><small>Open Mimic on your phone in <b>Grip</b> mode, or scan the code.</small></div>
-      <div class="t-connect-row"><div class="mimic-scan" data-mimic-join="grip" data-compact data-players="2"></div><div id="rumble-status" class="rumble-status">Vibration: click to set up</div></div>
+      <div id="title-ctrl" class="ctrl-status"><i></i><span>No phone yet</span><small>Scan the code with your phone, or click PLAY to use the mouse.</small></div>
+      <div id="rumble-status" class="rumble-status hidden">Vibration: click to set up</div>
     </div>
   </div>
   <div class="t-right">
-    <h3>HOW TO PLAY</h3>
+    <div class="t-scan" id="t-scan" data-mimic-join="grip" data-card data-players="2"
+         data-step="Hold it like a bat handle, top of the phone up"
+         data-ready="Press <b>HOLD</b> on your phone to play, or click <b>PLAY</b>"></div>
+    <div class="t-app" id="t-app">Mimic app on Android? Pair it over Bluetooth and pick <b>Grip</b>.</div>
+  </div>
+</div>
+
+<!-- ============ HOW TO PLAY ============ -->
+<div id="howto" class="screen modal hidden">
+  <div class="card wide howto-card">
+    <div class="e-kicker">HOW TO PLAY</div>
     <div class="howto-cols">
-      <div class="howto">
-        <h4><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M12 8v6M7 21l5-7 5 7M12 9l6-5"/></svg>BOWLING</h4>
-        <ul>
-          <li><b>Tilt to aim</b><span>Hold still, tilt to move the ring; HOLD locks it</span></li>
-          <li><b>Hold, run in, whip the arm over</b><span>Let go as it comes over: early is fuller, late shorter</span></li>
-          <li><b>Faster arm = pace</b><span>The speed gun tells you</span></li>
-          <li><b>Twist the wrist = spin</b><span>Clockwise turns right; a fast arm makes it a cutter</span></li>
-          <li><b>Wrist turned = swing</b><span>From your usual grip: turned right swings right</span></li>
-          <li><b>Hand turned right over = slower ball</b><span>Back of the hand to the batter as you let go</span></li>
-        </ul>
-      </div>
       <div class="howto">
         <h4><svg viewBox="0 0 24 24"><path d="M14 3l3 3-9 12-3 1 1-3z"/><circle cx="19" cy="18" r="1.8"/></svg>BATTING</h4>
         <ul>
@@ -112,15 +112,29 @@
           <li><b>Keep still to leave</b><span>Gentle push = defend</span></li>
         </ul>
       </div>
+      <div class="howto">
+        <h4><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M12 8v6M7 21l5-7 5 7M12 9l6-5"/></svg>BOWLING</h4>
+        <ul>
+          <li><b>Tilt to aim</b><span>Hold still, tilt to move the ring</span></li>
+          <li><b>Hold, run in, whip the arm over</b><span>Let go as it comes over: early is fuller, late shorter</span></li>
+          <li><b>Faster arm = pace</b><span>The speed gun tells you</span></li>
+          <li><b>Twist the wrist = spin</b><span>Clockwise turns right; a fast arm makes it a cutter</span></li>
+          <li><b>Wrist turned = swing</b><span>From your usual grip: turned right swings right</span></li>
+          <li><b>Hand turned right over = slower ball</b><span>Back of the hand to the batter as you let go</span></li>
+        </ul>
+      </div>
     </div>
     <div class="t-keys">
-      <span></span><b>GRIP</b>
-      <span>Hold / bowl / join</span><span data-web="<kbd>HOLD</kbd>"><kbd>Vol Down</kbd></span>
-      <span>Pause</span><span data-web="tap <kbd>B</kbd>">tap <kbd>Vol Up</kbd></span>
+      <span></span><b>PHONE</b>
+      <span>Hold / bowl / pick</span><span data-web="<kbd>HOLD</kbd>"><kbd>Vol Down</kbd></span>
+      <span>Pause</span><span data-web="<kbd>B</kbd>">tap <kbd>Vol Up</kbd></span>
       <span>Align (bat forward)</span><span data-web="<kbd>CENTRE</kbd>"><kbd>CENTRE</kbd> or hold <kbd>Vol Up</kbd></span>
       <span>Swap roles (lobby)</span><span data-web="<kbd>SWITCH</kbd>">double-tap <kbd>Vol Up</kbd></span>
     </div>
-    <p class="t-safety">Wear the wrist strap and keep a firm fist: you let go of the key, never the phone.</p>
+    <p class="t-safety">Keep a firm grip and some space around you: you let go of the key, never the phone.</p>
+    <div class="menu row" id="howto-menu">
+      <button class="mi primary" data-act="back">GOT IT</button>
+    </div>
   </div>
 </div>
 
@@ -144,8 +158,8 @@
     <div class="e-kicker">TWO PHONES · HERE OR ONLINE</div>
     <h2>TAKE YOUR SEATS</h2>
     <div class="slots">
-      <div class="slot" id="slot0"><b class="s-tag">P1</b><div class="s-role bat">BATS FIRST</div><div class="s-state">PRESS TO JOIN</div><div class="s-bar"><i></i></div><div class="s-help"></div><div class="s-join" data-mimic-join="grip" data-size="88"></div></div>
-      <div class="slot" id="slot1"><b class="s-tag">P2</b><div class="s-role bowl">BOWLS FIRST</div><div class="s-state">PRESS TO JOIN</div><div class="s-bar"><i></i></div><div class="s-help"></div><div class="s-join" data-mimic-join="grip" data-size="88"></div></div>
+      <div class="slot" id="slot0"><b class="s-tag">P1</b><div class="s-role bat">BATS FIRST</div><div class="s-state">PRESS TO JOIN</div><div class="s-bar"><i></i></div><div class="s-help"></div><div class="s-join" data-mimic-join="grip" data-size="120" data-label="Scan with your phone"></div></div>
+      <div class="slot" id="slot1"><b class="s-tag">P2</b><div class="s-role bowl">BOWLS FIRST</div><div class="s-state">PRESS TO JOIN</div><div class="s-bar"><i></i></div><div class="s-help"></div><div class="s-join" data-mimic-join="grip" data-size="120" data-label="Scan with your phone"></div></div>
     </div>
     <p class="lobby-status" id="lobby-status"></p>
     <div class="online" id="online" hidden>

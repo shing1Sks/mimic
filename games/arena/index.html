@@ -87,9 +87,12 @@
     <div class="tag">Depot Nine &middot; fall in the fight, rise as a gull</div>
   </div>
   <div id="loadbar"><i></i><span></span></div>
-  <div class="press">Click or press any key</div>
-  <div class="small">Sound starts on your first click or key press.</div>
-  <div class="mimic-scan" data-mimic-join="pad" data-compact data-players="4" data-label="No app? Scan to play" style="margin-top:14px"></div>
+  <!-- the way in for anyone who just saw the video: scan, tap START, play (mimic-link renders it); up to four phones -->
+  <div class="s-scan" id="sScan" data-mimic-join="pad" data-card="stack" data-players="4" data-kicker="Your phone is the controller"
+       data-step="Turn it sideways, press A"
+       data-ready="Press <b>A</b> on your phone to start"></div>
+  <div class="press" id="splashPress">Click or press any key</div>
+  <div class="s-alt" id="sAlt"><span id="sMouse">No phone? <b>Click anywhere</b> to play with keyboard and mouse.</span><span id="sApp">Mimic app on Android, or any gamepad: press a button.</span></div>
 </section>
 
 <section id="menu" class="screen hidden">
@@ -108,7 +111,7 @@
       <button class="nav-item" data-act="controls">Controls</button>
       <button class="nav-item" data-act="rumble" id="rumbleBtn">Phone rumble</button>
     </div>
-    <div class="status" id="padStatus"></div>
+    <div class="m-foot"><div class="status" id="padStatus"></div><div class="m-scan" data-mimic-join="pad" data-compact data-players="4" data-label="Scan to play"></div></div>
   </div>
 </section>
 
@@ -159,6 +162,8 @@
     <button class="nav-item" data-act="restart">Restart match</button>
     <button class="nav-item" data-act="controls">Controls</button>
     <button class="nav-item" data-act="quit">Leave match</button>
+    <p class="small pause-note hidden" id="pauseNote"></p>
+    <div class="pause-scan hidden" id="pauseScan" data-mimic-join="pad" data-compact data-players="4" data-label="Scan again"></div>
   </div>
 </section>
 

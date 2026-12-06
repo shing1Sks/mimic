@@ -66,27 +66,39 @@
       const web = g.some(c => c.via === 'browser'), app = g.some(c => c.via !== 'browser');
       return web && app ? 'Vol Down / HOLD' : web ? 'HOLD' : 'Vol Down';
     }
+    /** Is the per-seat scan code up (mimic-link hides it when there is no relay)? */
+    const qrUp = () => { const e = document.querySelector('.sl-join'); return !!e && !e.hidden && e.childElementCount > 0; };
+    /** The join / start key in the lobby's words: HOLD when only browser phones are here (the QR's way in). */
+    function joinKey() {
+      const ph = (ctls || []).filter(isPhone), app = ph.some(c => c.via !== 'browser'), web = ph.some(c => c.via === 'browser');
+      if (!app) return web || qrUp() ? 'HOLD' : 'A / ' + gripA();
+      return 'A / ' + gripA();
+    }
     function renderLobby() {
-      const ga = V.gripA = gripA();
+      const ga = V.gripA = gripA(), jk = V.jk = joinKey(), qr = V.qr = qrUp();
+      const waiting = (ctls || []).some(c => isPhone(c) && !V.joined.includes(c));
       for (let i = 0; i < 2; i++) {
         const el = $('slot' + i), c = V.joined[i];
         el.classList.toggle('joined', !!c);
         el.querySelector('.sl-ctl').textContent = c ? (c === mouseCtl ? 'Mouse + keyboard' : 'Phone ' + (ctls.indexOf(c) + 1) + ' · ' + core.modeName(c)) : 'Waiting for a phone';
         el.querySelector('.sl-state').innerHTML = c
           ? (c === mouseCtl ? 'Ready. Click LEAVE to give up the slot.' : `Ready. <kbd>${core.word('b', c)}</kbd> to leave.`)
-          : `Press <kbd>A</kbd> / <kbd>${ga}</kbd> to join`;
+          : waiting ? `Press <kbd>${jk}</kbd> on your phone to join` : qr ? 'Scan the code, tap <b>START</b>' : `Press <kbd>A</kbd> / <kbd>${ga}</kbd> to join`;
+        el.querySelector('.sl-ctl').textContent = c ? el.querySelector('.sl-ctl').textContent : waiting ? 'Phone connected' : 'Waiting for a phone';
       }
       const both = V.joined[0] && V.joined[1];
       $('lobby-go').classList.toggle('hidden', !both);
       $('lobby-hint').innerHTML = both
-        ? `Both ready. Either player: <b>hold</b> <kbd>A</kbd> / <kbd>${ga}</kbd> to enter the sand.`
-        : 'Pair each phone in Mimic (Wand or Grip). Testing alone? The mouse can take a slot.';
+        ? `Both ready. Either player: <b>hold</b> <kbd>${jk}</kbd> to enter the sand.`
+        : qr ? `Scan the code with each phone, tap <b>START</b>, then press <kbd>${jk}</kbd>. Testing alone? The mouse can take a slot.`
+          : 'Pair each phone in Mimic (Wand or Grip). Testing alone? The mouse can take a slot.';
       const mb = $('lobby-mouse'); if (mb) mb.firstChild.textContent = V.joined.includes(mouseCtl) ? 'LEAVE (MOUSE)' : 'JOIN WITH MOUSE';
     }
     function lobbyFrame(dt) {
       for (const c of ctls) if (c !== core.mc) c.update();
       mouseCtl.update();
-      if (gripA() !== V.gripA) renderLobby();
+      const waitingNow = ctls.some(c => isPhone(c) && !V.joined.includes(c));
+      if (gripA() !== V.gripA || joinKey() !== V.jk || qrUp() !== V.qr || waitingNow !== V.waiting) { V.waiting = waitingNow; renderLobby(); }
       let anyHeld = false;
       ctls.forEach(c => {
         if (!isPhone(c)) { const i = V.joined.indexOf(c); if (i >= 0) leave(i); return; }
@@ -376,8 +388,15 @@
       if (!paused && V.state !== 'results') {
         for (const p of P) {
           const c = p.ctl;
-          if (c !== mouseCtl && !isPhone(c)) { core.pause('P' + (p.k + 1) + ' (' + p.team.name + ') phone disconnected. Reconnect it to carry on.'); return 'paused'; }
-          if (c.pressed('plus') || c.pressed('home')) { core.pause(); return 'paused'; }
+          if (isPhone(c)) p.via = c.via;
+          // gone, or (a browser phone) still listed but silent: screen locked, page in the background
+          const silent = isPhone(c) && c.via === 'browser' && window.MimicLink && !MimicLink.phones().some(x => x.index === c.padIndex && x.live);
+          if ((c !== mouseCtl && !isPhone(c)) || silent) {
+            core.pause('P' + (p.k + 1) + ' (' + p.team.name + ') phone ' + (p.via === 'browser' ? 'stopped. Wake it and keep the game open on it (or scan the code again), then RESUME.' : 'disconnected. Reconnect it to carry on.'));
+            return 'paused';
+          }
+          // the browser phone's B key is labelled pause (the app's Grip pauses blade-down + hold)
+          if (c.pressed('plus') || c.pressed('home') || (c.via === 'browser' && c.pressed('b'))) { core.pause(); return 'paused'; }
           if (isPhone(c) && c.isDown('a') && c.pitch < -1.15) { p.yieldT += realDt; if (p.yieldT > 1.2) { p.yieldT = 0; core.pause(); return 'paused'; } }
           else p.yieldT = 0;
           if (c.pressed('center')) pop(p.k, 'ALIGNED', 'sub', 'low');
@@ -487,7 +506,16 @@
       $('vs-time').classList.toggle('low', left <= 10 && V.state === 'fight');
     }
 
-    return { enter, frame, render, exit, rematch, toggleMouse, others: () => (V.players || []).map(p => p && p.ctl).filter(c => c && c !== core.mc && isPhone(c)), go: () => { if (V.joined[0] && V.joined[1]) startMatch(); }, get state() { return V.state; }, V, cams };
+    /** The line for a browser phone's own screen (gamepad index, its A key's name), game.js phoneHints. */
+    function phoneHint(index, A) {
+      const k = V.joined.findIndex(c => c && c !== mouseCtl && isPhone(c) && c.padIndex === index);
+      if (V.state === 'lobby') return k < 0 ? `Press ${A} to take a seat` : V.joined[0] && V.joined[1] ? `You're P${k + 1} · ${TEAM[k].name} · hold ${A} to start` : `You're P${k + 1} · ${TEAM[k].name} · waiting for player ${2 - k}`;
+      const pk = V.players.findIndex(p => p && p.ctl !== mouseCtl && isPhone(p.ctl) && p.ctl.padIndex === index);
+      if (V.state === 'results') return `Point at a button and press ${A}`;
+      if (pk < 0) return 'Watching';
+      return `P${pk + 1} · ${TEAM[pk].name} · cut through, meet their blade · B pauses`;
+    }
+    return { enter, frame, render, exit, rematch, toggleMouse, phoneHint, others: () => (V.players || []).map(p => p && p.ctl).filter(c => c && c !== core.mc && isPhone(c)), go: () => { if (V.joined[0] && V.joined[1]) startMatch(); }, get state() { return V.state; }, V, cams };
   }
 
   window.LudusVersus = { create };

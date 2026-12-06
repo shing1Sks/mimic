@@ -54,21 +54,37 @@
     </header>
     <div class="menu" id="title-menu">
       <button class="mi primary" data-act="tutorial">LEARN TO FIGHT <small>1 minute</small></button>
-      <button class="mi" data-act="ladder">FIGHT THE LADDER</button>
+      <button class="mi" data-act="ladder">FIGHT THE LADDER <small>six bouts</small></button>
       <button class="mi" data-act="practice">PRACTICE <small>no death</small></button>
       <button class="mi" data-act="versus">VERSUS <small>two phones</small></button>
+      <button class="mi" data-act="settings">SETTINGS <small>sword hand, sound</small></button>
+      <button class="mi minor" data-act="howto">HOW TO PLAY</button>
+    </div>
+    <div class="menu hidden" id="settings-menu">
       <button class="mi opt" data-act="hand">SWORD HAND <b id="opt-hand">RIGHT</b></button>
       <button class="mi opt" data-act="assist">READ ASSIST <b class="opt-assist">OFF</b></button>
       <button class="mi opt" data-act="gfx">GRAPHICS <b class="opt-gfx">AUTO</b></button>
       <button class="mi opt" data-act="sound">VOLUME <b class="opt-vol">100%</b></button>
+      <button class="mi back" data-act="settings-back">&#9664; BACK</button>
     </div>
     <div class="t-connect">
-      <div id="title-ctrl" class="ctrl-status"><i></i><span>Using mouse</span><small>Open Mimic, pick Wand or Grip.</small></div>
-      <div class="t-connect-row"><div class="mimic-scan" data-mimic-join="grip" data-compact data-players="2"></div><div id="rumble-status" class="rumble-status">Vibration: click to set up</div></div>
+      <div id="title-ctrl" class="ctrl-status"><i></i><span>No phone yet</span><small>Scan the code with your phone, or click <b>LEARN TO FIGHT</b> to use the mouse.</small></div>
+      <div id="rumble-status" class="rumble-status hidden">Vibration: click to set up</div>
     </div>
   </div>
   <div class="t-right">
-    <h3>HOW TO PLAY</h3>
+    <div class="t-scan" id="t-scan" data-mimic-join="grip" data-card data-players="2" data-kicker="Your phone is the sword"
+         data-step="Hold it like a sword hilt, pointing at the screen"
+         data-ready="Press <b>HOLD</b> on your phone to begin, or click <b>LEARN TO FIGHT</b>"></div>
+    <div class="t-app hidden" id="t-app">Mimic app on Android? Pair it over Bluetooth and pick <b>Wand</b> or <b>Grip</b>.</div>
+  </div>
+</div>
+
+<!-- ============ HOW TO PLAY ============ -->
+<div id="howto" class="screen modal hidden">
+  <div class="card wide howto-card">
+    <div class="c-kicker">HOW TO PLAY</div>
+    <h2>YOUR PHONE IS THE SWORD</h2>
     <ul class="howto">
       <li><svg viewBox="0 0 24 24"><path d="M12 2v13M8 15h8M12 15v7"/><path d="M10 2h4"/></svg><b>The phone is the hilt</b><span>Your blade follows it exactly</span></li>
       <li><svg viewBox="0 0 24 24"><path d="M4 20L20 4"/><path d="M14 4h6v6"/></svg><b>Swing through him</b><span>Speed is damage. Lead with the edge</span></li>
@@ -78,16 +94,15 @@
       <li><svg viewBox="0 0 24 24"><path d="M12 3v6M9 21l3-7 3 7"/><path d="M6 10h12"/><path d="M17 15l3 3M20 15l-3 3"/></svg><b>Wounds matter</b><span>Legs slow him, a cut arm drops the sword</span></li>
     </ul>
     <div class="t-keys">
-      <span></span><b class="c-wand">WAND</b><b class="c-grip">GRIP</b>
+      <span></span><b>PHONE</b><b>MIMIC APP · WAND / GRIP</b>
       <span>Swing, block, parry</span><span>the phone</span><span>the phone</span>
       <span>Lunge, thrust</span><span>push forward</span><span>push forward</span>
-      <span>Line up</span><span><kbd>Center</kbd></span><span data-web="<kbd>CENTRE</kbd>">hold <kbd>Vol Up</kbd></span>
-      <span>Pause</span><span><kbd>+</kbd> / <kbd>Home</kbd></span><span data-web="blade down, hold <kbd>HOLD</kbd>">blade down, hold <kbd>Vol Down</kbd></span>
+      <span>Line up</span><span><kbd>CENTRE</kbd></span><span><kbd>Center</kbd> / hold <kbd>Vol Up</kbd></span>
+      <span>Pause</span><span><kbd>B</kbd></span><span><kbd>+</kbd> <kbd>Home</kbd> / blade down, hold <kbd>Vol Down</kbd></span>
     </div>
-    <details class="t-more"><summary>More</summary>
-      <p>Line up holding the phone the way you hold a sword hilt, pointing at him: that grip sets where your edges are. A heavy blow drives through a blade held still or caught near its tip: meet it near your hilt, moving into it. A full swing at nothing pulls you off balance, and he punishes it. Menus: point and press <kbd data-w="a">A</kbd>, <kbd data-w="b">B</kbd> goes back.</p>
-      <p>Mouse (testing): move to aim, flick to cut, <kbd>F</kbd> lunges, <kbd>C</kbd> lines up, <kbd>Esc</kbd> pause.</p>
-    </details>
+    <p class="t-more">Line up holding the phone the way you hold a sword hilt, pointing at him: that grip sets where your edges are. A heavy blow drives through a blade held still or caught near its tip: meet it near your hilt, moving into it. A full swing at nothing pulls you off balance, and he punishes it.</p>
+    <p class="t-more">Mouse (testing): move to aim, flick to cut, <kbd>F</kbd> lunges, <kbd>C</kbd> lines up, <kbd>Esc</kbd> pause.</p>
+    <div class="menu row" id="howto-menu"><button class="mi primary" data-act="howto-back">GOT IT</button></div>
   </div>
 </div>
 
@@ -146,9 +161,9 @@
     <div class="c-kicker">VERSUS &middot; TWO PHONES &middot; ONE ARENA</div>
     <h2>WHO ENTERS THE SAND?</h2>
     <div class="slots">
-      <div class="slot t0" id="slot0"><div class="sl-crest"><span>P1</span></div><div class="sl-team">RED</div><div class="sl-ctl"></div><div class="sl-state"></div><div class="sl-join" data-mimic-join="grip" data-size="92"></div></div>
+      <div class="slot t0" id="slot0"><div class="sl-crest"><span>P1</span></div><div class="sl-team">RED</div><div class="sl-ctl"></div><div class="sl-state"></div><div class="sl-join" data-mimic-join="grip" data-size="120" data-label="Scan with your phone"></div></div>
       <div class="sl-vs">VS</div>
-      <div class="slot t1" id="slot1"><div class="sl-crest"><span>P2</span></div><div class="sl-team">BLUE</div><div class="sl-ctl"></div><div class="sl-state"></div><div class="sl-join" data-mimic-join="grip" data-size="92"></div></div>
+      <div class="slot t1" id="slot1"><div class="sl-crest"><span>P2</span></div><div class="sl-team">BLUE</div><div class="sl-ctl"></div><div class="sl-state"></div><div class="sl-join" data-mimic-join="grip" data-size="120" data-label="Scan with your phone"></div></div>
     </div>
     <div id="lobby-go" class="lobby-go hidden"><div class="go-bar"><i id="lobby-go-fill"></i></div></div>
     <p class="hint" id="lobby-hint"></p>

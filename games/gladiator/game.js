@@ -11,6 +11,10 @@
   'use strict';
   const T = THREE, C = LudusCombat, Sfx = LudusAudio, MM = MimicMath;
   const mc = new MimicController();
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, and its keys
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Iron Ludus', accent: '#E6C066',
+    how: 'Hold it like a sword hilt, top of the phone pointing at the screen. Your blade follows it exactly.',
+    labels: { a: 'picks in menus · join in versus', b: 'pause · back', one: 'not used here', center: 'point at him, tap to line up' } });
   const $ = id => document.getElementById(id);
   const rec = (name, data) => { try { if (window.MimicRec && MimicRec.event) MimicRec.event(name, data); } catch (e) { /* not recording */ } };
   const r2 = v => Math.round(v * 100) / 100;
@@ -279,7 +283,7 @@
   const WORDS = {
     wand: { a: 'A', b: 'B', center: 'Center', pause: '+ / Home', name: 'Wand' },
     grip: { a: 'Vol Down', b: 'Vol Up', center: 'hold Vol Up', pause: 'blade at the floor + hold Vol Down', name: 'Grip' },
-    gripWeb: { a: 'HOLD', b: 'B', center: 'CENTRE', pause: 'blade at the floor + hold HOLD', name: 'Grip' },
+    gripWeb: { a: 'HOLD', b: 'B', center: 'CENTRE', pause: 'B', name: 'Grip' },
     mouse: { a: 'left mouse', b: 'right mouse', center: 'C', pause: 'Esc', name: 'mouse' },
   };
   function ctlMode(c) { c = c || mc; return c.source !== 'phone' ? 'mouse' : (c.mode === 'grip' ? 'grip' : 'wand'); }
@@ -297,13 +301,61 @@
       el.innerHTML = wk === 'gripWeb' ? el.dataset.web : el.dataset.app;
     });
     document.body.dataset.ctl = m;
-    for (const el of [$('ctrl-pill'), $('title-ctrl')]) {
-      el.classList.toggle('phone', m !== 'mouse');
-      el.querySelector('span').textContent = m === 'mouse' ? 'No phone: using mouse' : 'Phone connected · ' + WORDS[m].name;
+    $('ctrl-pill').classList.toggle('phone', m !== 'mouse');
+    $('ctrl-pill').querySelector('span').textContent = m === 'mouse' ? 'No phone: using mouse' : 'Phone connected · ' + WORDS[m].name;
+  }
+  /** Is the scan-to-play card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = () => { const e = $('t-scan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  let ctrlKey = '';
+  /**
+   * The title's phone line. A browser phone is shown by the scan card itself; the line speaks for the
+   * Mimic app (Bluetooth) and for a page with no QR. The app's vibration needs a click (WebHID), so its
+   * status shows only with an app phone.
+   */
+  function updateCtrlStatus() {
+    const m = ctlMode(), app = m !== 'mouse' && mc.via !== 'browser';
+    const web = (m !== 'mouse' && mc.via === 'browser') || (!!window.MimicLink && MimicLink.phones().length > 0);   // the card shows browser phones
+    const first = (document.querySelector('#title-menu .mi.primary') || {}).firstChild;
+    const pick = first ? first.textContent.trim() : 'LEARN TO FIGHT';
+    const k = [m, app, web, qrOn(), pick].join();
+    if (k === ctrlKey) return;
+    ctrlKey = k;
+    const el = $('title-ctrl');
+    el.classList.toggle('phone', app);
+    el.classList.toggle('hidden', web);              // the card already says it, louder
+    $('t-scan').classList.toggle('hidden', app);      // an app phone is playing: no need for a code
+    $('t-app').classList.toggle('hidden', app || web || !qrOn());
+    $('rumble-status').classList.toggle('hidden', !app);
+    $('t-scan').setAttribute('data-ready', `Press <b>HOLD</b> on your phone to begin, or click <b>${pick}</b>`);
+    el.querySelector('span').textContent = app ? 'Mimic app connected · ' + WORDS[m].name : 'No phone yet';
+    el.querySelector('small').innerHTML = app ? 'Hold it like a sword, point at the screen, <kbd>' + wordsFor().center + '</kbd>.'
+      : qrOn() ? `Scan the code with your phone, or click <b>${pick}</b> to use the mouse.`
+        : `Open Mimic on your phone (Wand or Grip), or click <b>${pick}</b> to use the mouse.`;
+  }
+  /**
+   * One line on each browser phone's own screen (mimic-link MimicLink.hint): what to do right now.
+   * Worked out every frame from the state; the link only sends a line that changed. In a fight the
+   * game itself is the prompt (the tutorial's step, the bout's tip), so the line stays short.
+   */
+  function phoneHints() {
+    if (!window.MimicLink || !MimicLink.hint) return;
+    const vs = S.state === 'versus' || (S.state === 'paused' && S.pausedFrom === 'versus');
+    for (const ph of MimicLink.phones()) {
+      if (ph.guest) continue;
+      const A = ph.mode === 'grip' ? 'HOLD' : 'A';
+      let t;
+      if (S.state === 'paused') t = `Paused · press B to carry on, or point at a button and press ${A}`;
+      else if (vs) t = VS.phoneHint(ph.index, A);
+      else if (S.state === 'fight' && S.tut) {
+        const st = C.TUTORIAL[Math.min(S.tut.step, C.TUTORIAL.length - 1)];
+        t = S.tut.done ? 'Training done' : 'Training · ' + st.title.toLowerCase() + ' · B pauses';
+      } else if (!$('card').classList.contains('hidden')) t = `Press ${A} to go on · point at a button to pick another`;
+      else if (S.state === 'fight' || S.state === 'intro' || S.state === 'down') t = 'Fight: swing through him, meet his blade · B pauses';
+      else if (S.state === 'defeat') t = '';
+      else if (!$('howto').classList.contains('hidden')) t = `Press ${A} when you've read it · B goes back`;
+      else t = `Point at a button on the screen and press ${A} · B goes back`;
+      MimicLink.hint(ph.index, t);
     }
-    $('title-ctrl').querySelector('small').innerHTML = m === 'mouse'
-      ? 'Open Mimic, pair over Bluetooth, pick <b>Wand</b> or <b>Grip</b>.'
-      : 'Hold it like a sword, point at the screen, <kbd>' + Wd.center + '</kbd>.';
   }
   let hintTimer = 0;
   function hint(text, secs) { $('hint').innerHTML = text || ''; hintTimer = secs || 0; }
@@ -963,7 +1015,8 @@
   /* ------------------------------------------------------------- menus */
   let menuEl = null, menuIdx = 0;
   let wandCursor = null, inMenuNow = false;
-  function focusMenu(el) { menuEl = el; menuIdx = 0; markFocus(); }
+  /** Focus a menu on its primary entry (after the tutorial that is FIGHT THE LADDER, not the first row). */
+  function focusMenu(el) { menuEl = el; menuIdx = el ? Math.max(0, [...el.querySelectorAll('.mi')].findIndex(b => b.classList.contains('primary'))) : 0; markFocus(); }
   function markFocus() { if (!menuEl) return; [...menuEl.querySelectorAll('.mi')].forEach((b, i) => b.classList.toggle('focus', i === menuIdx)); }
   function menuNav(clicked) {
     if (!menuEl) return;
@@ -973,7 +1026,7 @@
     if (mc.pressed('up') || mc.pressed('left')) { menuIdx = (menuIdx + items.length - 1) % items.length; markFocus(); }
     if (mc.source === 'phone' && !clicked && mc.pressed('a')) act(items[menuIdx].dataset.act);
     if (mc.source === 'phone' && mc.pressed('b')) {
-      const back = menuEl.querySelector('[data-act=resume]') || (S.state === 'results' ? menuEl.querySelector('[data-act=quit]') : null);
+      const back = menuEl.querySelector('[data-act=resume], [data-act=settings-back], [data-act=howto-back]') || (S.state === 'results' ? menuEl.querySelector('[data-act=quit]') : null);
       if (back) act(back.dataset.act);
     }
   }
@@ -992,6 +1045,13 @@
         Sfx.startCrowd();
         newRun(a); break;
       case 'swap-practice': S.practiceFoe = S.practiceFoe === 'dummy' ? 'spar' : 'dummy'; startBout(0); break;
+      case 'settings': $('title-menu').classList.add('hidden'); $('settings-menu').classList.remove('hidden'); $('title').classList.add('opts'); focusMenu($('settings-menu')); break;
+      case 'settings-back':
+        $('settings-menu').classList.add('hidden'); $('title-menu').classList.remove('hidden'); $('title').classList.remove('opts');
+        focusMenu($('title-menu')); break;   // back on the primary: a Grip phone has no arrow keys, HOLD should play
+      case 'howto': $('howto').classList.remove('hidden'); focusMenu($('howto-menu')); break;
+      case 'howto-back':
+        $('howto').classList.add('hidden'); focusMenu($('title-menu')); break;
       case 'hand': prefs.hand = S.hand === 'right' ? 'left' : 'right'; applyPrefs(); savePrefs(); break;
       case 'assist': prefs.assist = !prefs.assist; applyPrefs(); savePrefs(); break;
       case 'gfx': { const o = ['auto', 'high', 'low']; prefs.gfx = o[(o.indexOf(prefs.gfx || 'auto') + 1) % 3]; S.lowGfx = false; S.slowFor = 0; applyPrefs(); savePrefs(); break; }
@@ -1018,7 +1078,8 @@
   }
   function toTitle() {
     if (S.mode === 'versus') { VS.exit(); S.mode = 'ladder'; resize(); }
-    ['pause', 'results', 'card', 'lobby'].forEach(id => $(id).classList.add('hidden'));
+    ['pause', 'results', 'card', 'lobby', 'howto', 'settings-menu'].forEach(id => $(id).classList.add('hidden'));
+    $('title-menu').classList.remove('hidden'); $('title').classList.remove('opts');
     $('restart-label').textContent = 'RESTART BOUT';
     $('hud').classList.add('hidden'); $('title').classList.remove('hidden');
     clearFoe(); S.state = 'title'; S.tut = null; renderTut(); focusMenu($('title-menu'));
@@ -1029,7 +1090,8 @@
   let rumbleAsked = false;
   function askRumble() {
     Sfx.unlock();
-    if (rumbleAsked || mc.rumbleReady) return; rumbleAsked = true;
+    // only the Mimic app (WebHID) needs it: a browser phone or the mouse never sees Chrome's device chooser
+    if (rumbleAsked || mc.rumbleReady || mc.source !== 'phone' || mc.via === 'browser') return; rumbleAsked = true;
     $('rumble-status').textContent = 'Vibration: pick your phone in the prompt';
     mc.enableRumble().then(ok => { $('rumble-status').textContent = ok ? 'Vibration ready' : 'Vibration off (needs Chrome + WebHID)'; });
   }
@@ -1046,6 +1108,11 @@
   function takeKeyLunge() { const k = keyLunge; keyLunge = false; return k; }
   addEventListener('keydown', e => {
     if ((e.key === 'f' || e.key === 'F') && !e.repeat) keyLunge = true;
+    if (e.key === 'Escape' && S.state === 'title') {
+      if (!$('howto').classList.contains('hidden')) act('howto-back');
+      else if (!$('settings-menu').classList.contains('hidden')) act('settings-back');
+      return;
+    }
     if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
       if (S.state === 'paused') act('resume');
       else if (S.state === 'versus' && VS.state === 'lobby') toTitle();
@@ -1088,15 +1155,18 @@
     }
     if (S.state === 'loading') return;
     applyWords();
+    updateCtrlStatus();
+    phoneHints();
     if (!wandCursor && window.MimicCursor) wandCursor = MimicCursor.create(mc, { visible: () => inMenuNow });
 
     // versus: its own loop, two cameras, split screen
     if (S.state === 'versus' || (S.state === 'paused' && S.pausedFrom === 'versus')) {
       if (S.state === 'paused' && (mc.pressed('plus') || mc.pressed('home'))) act('resume');
-      VS.frame(realDt, S.state === 'paused');
+      const wasPaused = S.state === 'paused';
+      VS.frame(realDt, wasPaused);
       inMenuNow = S.state === 'paused' || VS.state === 'results';
       const clickedV = wandCursor ? wandCursor.update() : false;
-      if (inMenuNow) {
+      if (inMenuNow && (wasPaused || S.state !== 'paused')) {   // not the frame B paused it: that press would resume at once
         menuNav(clickedV);
         for (const c of VS.others()) {
           if (!menuEl || menuEl.closest('.hidden')) break;
@@ -1135,13 +1205,25 @@
     LudusArm.updateTrail(TRAIL, fighting ? HAND.blade : null, HAND.tipVel.length());
     if (!fighting) TRAIL.mesh.visible = false;
 
+    // B before the menus see it: the press that resumes from the pause card must not pause again below
+    const bPause = mc.source === 'phone' && mc.via === 'browser' && mc.pressed('b') && (S.state === 'fight' || S.state === 'intro') && $('card').classList.contains('hidden');
     const inMenu = ['title', 'between', 'results', 'paused'].includes(S.state) || (S.state === 'intro' && !$('card').classList.contains('hidden'));
     inMenuNow = inMenu;
     const clicked = wandCursor ? wandCursor.update() : false;
     if (inMenu) menuNav(clicked);
     if (S.state === 'fight' || S.state === 'intro') {
-      if (mc.source === 'phone') S.hadPhone = true;
-      else if (S.hadPhone) { S.hadPhone = false; pause('Your phone disconnected. Reconnect it (Mimic app, Bluetooth), then RESUME.'); }
+      if (mc.source === 'phone') { S.hadPhone = true; S.hadVia = mc.via; }
+      else if (S.hadPhone) {
+        S.hadPhone = false;
+        pause(S.hadVia === 'browser' ? 'Your phone stopped. Wake it and keep the game open on it (or scan the code again), then RESUME.'
+          : 'Your phone disconnected. Reconnect it (Mimic app, Bluetooth), then RESUME.');
+      }
+      // a browser phone that stops sending (screen locked, page in the background) stays listed, frozen: pause for it too
+      if (mc.source === 'phone' && mc.via === 'browser' && window.MimicLink && !MimicLink.phones().some(p => p.index === mc.padIndex && p.live)) {
+        pause('Your phone stopped sending. Wake it and keep the game open on it, then RESUME.');
+      }
+      // the browser phone's B key is labelled pause (the app's Grip pauses by blade-down + hold, its B is the align key's tap)
+      if (bPause && S.state !== 'paused') pause();
       if (mc.source === 'phone' && mc.isDown('a') && mc.pitch < -1.15) { S.yieldT = (S.yieldT || 0) + realDt; if (S.yieldT > 1.2) pause(); }
       else S.yieldT = 0;
     }

@@ -112,7 +112,8 @@
   function applyGame(g) {
     if (g.name) { $('gname').textContent = g.name; document.title = g.name + ' · Mimic'; }
     if (g.how) $('hhow').textContent = g.how;
-    if (g.accent && /^#[0-9a-f]{3,8}$/i.test(g.accent)) document.documentElement.style.setProperty('--game', g.accent);
+    // the game's colour on the START screen and on the controller's keys
+    if (g.accent && /^#[0-9a-f]{3,8}$/i.test(g.accent)) { document.documentElement.style.setProperty('--game', g.accent); document.body.style.setProperty('--a', g.accent); }
     S.labels = g.labels && typeof g.labels === 'object' ? g.labels : {};
     layout();
   }

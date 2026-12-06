@@ -2588,7 +2588,8 @@
   }
   let rumbleAsked = false;
   function askRumble() {
-    if (rumbleAsked || G.inGame) return;
+    // only the Mimic app's phone needs Chrome's device picker (WebHID); a browser phone vibrates by itself
+    if (rumbleAsked || G.inGame || !(isPhone(mc) && mc.via !== 'browser')) return;
     rumbleAsked = true;
     Promise.resolve().then(() => mc.enableRumble()).then(ok => { $('rumble-status').textContent = ok ? 'Vibration on' : 'Vibration off: allow Mimic when Chrome asks'; $('rumble-status').classList.toggle('on', !!ok); }, () => {});
   }

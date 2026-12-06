@@ -50,7 +50,8 @@ START, `data-step`). When a phone connects it turns into the list of players (a 
 that phone's START is tapped, green once it sends), shows `data-ready`, and keeps a smaller QR for
 the next player while `data-players` has seats left. `data-card="stack"` puts the text under the QR,
 `data-kicker` and `data-title` change its headline, and the CSS variable `--mml-acc` (plus `--mml-q`,
-the QR size) themes it.
+the QR size) themes it. Until the page has had a click or a key press, the ready card also says the sound is off
+(Chrome starts no audio for a phone press alone); `data-no-sound-note` turns that line off.
 
 What the phone shows: `MimicLink.game({ name, how, accent, labels })` gives every phone the game's
 name, how to hold the phone, its colour, and words for its keys (`{ a: 'hold to bowl', b: 'pause' }`).

@@ -478,6 +478,7 @@
   const C = { bg: '#0A0B0D', panel: '#17191E', raised: '#22252C', line: '#2C3038', text: '#E8EAEE', dim: '#8A909C', acc: '#5EE6D0', good: '#6FD39A', warn: '#F2B866' };
   const APP_URL = 'https://mimic.shing.in/download/';   // the Android app: Bluetooth, the smoothest way to play
   const MODE_ACC = { wand: '#FFB454', grip: '#FF6B4A', pad: '#A68BFF', '': C.acc };
+  const SOUND_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>';
   const PHONE_ICON = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg>';
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const qrCache = new Map();
@@ -569,6 +570,7 @@
   .mml-card .cs i{width:8px;height:8px;border-radius:50%;background:#F2B866;flex:none;animation:mml-pulse 1.1s ease-in-out infinite}
   .mml-card .cr{font-size:clamp(13px,1.6vh,15px);color:#fff;background:color-mix(in srgb,var(--a) 16%,transparent);border:1px solid color-mix(in srgb,var(--a) 45%,transparent);padding:7px 11px;border-radius:10px}
   .mml-card .cf{font-size:11.5px;opacity:.55}
+  .mml-card .cm{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#FFB08A}
   .mml-card.stack ol li,.mml-card.stack ul li,.mml-card.stack .cs{justify-content:center}
   @keyframes mml-pulse{50%{opacity:.35}}
   `;
@@ -756,9 +758,14 @@
     } else {
       const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' + lat(p) : p.started ? 'phone stopped: wake it, or scan again' : 'tap START on the phone'}</small></li>`);
       const ready = live.length ? el.getAttribute('data-ready') : '';
+      // Chrome starts no sound until this page is clicked or a key pressed, and a phone press doesn't
+      // count: a phone-only player would play in silence (no commentary, no music)
+      const ua = nav.userActivation;
+      const mute = live.length && ua && !ua.hasBeenActive && !el.hasAttribute('data-no-sound-note');
       body = `<div class="ck">${live.length ? (live.length > 1 ? live.length + ' phones ready' : 'Phone ready') : 'Phone found'}</div>
         <ul>${rows.join('')}</ul>
         ${ready ? `<div class="cr">${ready}</div>` : ''}
+        ${mute ? `<div class="cm">${SOUND_ICON}Sound is off until you click this screen once</div>` : ''}
         ${live.length < want ? `<div class="cf">${list.some(p => !p.live) ? 'Scan the code to join (again).' : 'Another player? Scan the code with a second phone.'}</div>` : ''}`;
     }
     const html = `<div class="mml-card${on ? ' on' : ''}${el.getAttribute('data-card') === 'stack' ? ' stack' : ''}">` +
@@ -766,6 +773,7 @@
       `<button class="cq" type="button" title="Show a bigger code"${on && live.length >= want ? ' hidden' : ''}>${qrSvg(u)}</button><div class="ct">${body}</div></div>`;
     if (el.__card !== html) { el.__card = html; el.innerHTML = html; }
   }
+  if (doc) doc.addEventListener('pointerdown', () => setTimeout(renderCards, 0), { capture: true, once: true });
   function renderCards() { if (doc) doc.querySelectorAll('[data-mimic-join][data-card]').forEach(el => { if (!el.hidden && relayUp()) renderCard(el); }); }
 
   function scanJoins(root) {

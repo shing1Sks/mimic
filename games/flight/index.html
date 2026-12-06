@@ -43,9 +43,11 @@
     <div class="kicker">A Mimic flight simulator</div>
     <div class="logo">GYRO<span>WING</span></div>
     <div class="tag">Real terrain, real airports, flown from your phone.</div>
-    <div class="press" id="titlePress">Press any key or button</div>
+    <!-- the way in for anyone who just saw the video: scan, tap START, fly (game.js paintTitle) -->
+    <div class="t-scan" id="titleScan" data-mimic-join="pad" data-card data-kicker="Fly with your phone" data-title="Scan the code with your phone"
+         data-step="Turn it sideways: it&rsquo;s your gamepad" data-ready="Press <b>A</b> on your phone to fly"></div>
+    <div class="press hidden" id="titlePress">Press any key or button</div>
     <div class="pair" id="titlePair">Open Mimic, choose <b>Pad</b> and pair. Keyboard and gamepads work too.</div>
-    <div class="mimic-scan" data-mimic-join="pad" data-compact data-label="No app? Scan to fly"></div>
   </div>
 </section>
 
@@ -106,6 +108,7 @@
   <div class="panel list-panel">
     <div class="kicker">Holding position</div>
     <h2>Paused</h2>
+    <p class="why hidden" id="pauseWhy"></p>
     <button class="btn primary" data-act="resume">Resume</button>
     <button class="btn" data-act="restart">Restart</button>
     <button class="btn" data-act="pauseOptions">Options</button>

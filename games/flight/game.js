@@ -48,6 +48,9 @@
 
   // ---------------------------------------------------------------- core objects
   const mc = new MimicController();
+  // what a browser phone shows (mimic-link): the game's name, how to hold it, its colour (the Pad has no key labels)
+  if (window.MimicLink && MimicLink.game) MimicLink.game({ name: 'Gyrowing', accent: '#FFB13B',
+    how: 'Turn the phone sideways: the left stick flies the plane, A adds power, B slows you down.' });
   const input = new FlightInput(mc, settings);
   const hud = new HUD($('hud'));
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -603,20 +606,41 @@
   function paintMenu() {
     const pad = mimicPadConnected();
     const wrong = !pad && motionPhoneConnected();
-    $('phoneStatus').innerHTML = pad ? '<i class="dot on"></i><span>Pad connected: D-pad to move, A to choose</span>'
+    // no phone yet: a small scan chip here too (it opens the big code), so nobody has to go back to the title
+    const status = pad ? '<i class="dot on"></i><span>Pad connected: D-pad to move, A to choose</span>'
       : wrong ? '<i class="dot warn"></i><span>That is the Wand/Grip screen: switch the phone to <b>Pad</b>.</span>'
-        : '<i class="dot"></i><span>No phone: open Mimic, choose <b>Pad</b>. Keyboard works too.</span>';
+        : qrOn() ? '<i class="dot"></i><span>No phone yet. Keyboard works too.</span><span class="m-scan" data-mimic-join="pad" data-compact data-label="Scan to fly"></span>'
+          : '<i class="dot"></i><span>No phone: open Mimic, choose <b>Pad</b>. Keyboard works too.</span>';
+    if (status !== G.statusHtml) { G.statusHtml = status; $('phoneStatus').innerHTML = status; }
     const best = getBest('landing');
     $('bestScore').textContent = best ? best + ' / 100' : 'not flown yet';
     document.querySelectorAll('[data-best]').forEach(e => { const b = getBest(e.dataset.best); e.textContent = b ? 'best ' + b : 'not flown'; e.classList.toggle('none', !b); });
     $('rumbleBtn').textContent = mc.rumbleReady ? 'Phone vibration: on' : 'Enable phone vibration';
-    $('rumbleBtn').classList.toggle('hidden', !navigator.hid);
+    // WebHID vibration is the Mimic app's; a browser phone has nothing to set up
+    $('rumbleBtn').classList.toggle('hidden', !navigator.hid || (webPhones() && !appPadConnected()));
   }
   // flown with the Pad, keyboard or a gamepad: nothing to calibrate, straight into the flight
   function openCalib() { beginFlight(); }
+  /** A Mimic Pad that is playing: the app's, or a browser phone (mimic-link) once its START is tapped and while it sends. */
   function mimicPadConnected() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-    for (const p of pads) if (p && p.connected && /mimic/i.test(p.id) && p.buttons.length >= 16) return true;
+    for (const p of pads) if (p && p.connected && /mimic/i.test(p.id) && p.buttons.length >= 16 && (!p.__mimicWeb || webPadLive(p))) return true;
+    return false;
+  }
+  /** A browser phone's Pad sends at least every 250 ms while its page is open and awake; before START it sends nothing. */
+  function webPadLive(p) {
+    if (!window.MimicLink) return true;
+    const ph = MimicLink.phones().find(x => x.index === p.index);
+    return !!(ph && ph.live) && performance.now() - (p.timestamp || 0) < 1500;
+  }
+  /** Is a browser phone in the game (scanned, START tapped or not)? The title card speaks for it. */
+  const webPhones = () => !!window.MimicLink && MimicLink.phones().some(x => x.mode === 'pad');
+  /** Is the scan-to-fly card up (mimic-link hides it when there is no relay, e.g. a plain static host)? */
+  const qrOn = () => { const e = $('titleScan'); return !!e && !e.hidden && e.childElementCount > 0; };
+  /** An app (Bluetooth) Pad is playing: it needs no code. */
+  function appPadConnected() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const p of pads) if (p && p.connected && /mimic/i.test(p.id) && p.buttons.length >= 16 && !p.__mimicWeb) return true;
     return false;
   }
   function beginFlight() { if (G.pending) startMode(G.pending); }
@@ -646,7 +670,8 @@
       else if (scr === 'result') hint = nav + kb(ok, 'choose');
     }
     const badge = pad ? 'on|Pad connected' : wrong ? 'warn|Switch the phone to Pad' : '|No Pad: keyboard';
-    const key = scr + '|' + menuish + '|' + hint + '|' + badge;
+    const app = appPadConnected(), web = webPhones(), qr = qrOn();
+    const key = scr + '|' + menuish + '|' + hint + '|' + badge + '|' + app + web + qr;
     if (key === famKey) return;
     famKey = key;
     const [cls, txt] = badge.split('|');
@@ -655,9 +680,29 @@
     b.querySelector('span').textContent = txt;
     $('mhint').innerHTML = hint;
     $('mhint').classList.toggle('hidden', !hint || !menuish);
-    $('titlePress').innerHTML = pad ? '<kbd>A</kbd>Press A to start' : wrong ? 'Switch the phone to Mimic’s Pad screen' : '<kbd>Any key</kbd>Press a key or button';
+    paintTitle(pad, wrong, app, web, qr);
   }
-  function pause() { if (G.state !== 'fly') return; G.state = 'pause'; show('pause'); $('legend').classList.add('hidden'); }
+  /**
+   * The title's way in. The scan card is the big thing (a browser phone is shown by the card itself,
+   * from "tap START" to "press A"); the line under it is for the keyboard and the Mimic app. An app
+   * Pad needs no code: the card goes and the old "Press A" line speaks. No relay (a plain static
+   * host): no card, the app and keyboard line as before.
+   */
+  function paintTitle(pad, wrong, app, web, qr) {
+    const card = qr && !app;
+    $('titleScan').classList.toggle('hidden', !card);
+    $('titlePress').classList.toggle('hidden', card);
+    $('titlePress').innerHTML = pad ? '<kbd>A</kbd>Press A to start' : wrong ? 'Switch the phone to Mimic’s Pad screen' : '<kbd>Any key</kbd>Press a key or button';
+    $('titlePair').classList.toggle('hidden', (card && web) || pad);
+    $('titlePair').classList.toggle('quiet', card);
+    $('titlePair').innerHTML = card ? 'No phone handy? Press any key to fly with the keyboard. Mimic app on Android: choose <b>Pad</b> and pair.'
+      : 'Open Mimic, choose <b>Pad</b> and pair. Keyboard and gamepads work too.';
+  }
+  function pause(why) {
+    if (G.state !== 'fly') return;
+    G.state = 'pause'; show('pause'); $('legend').classList.add('hidden');
+    $('pauseWhy').innerHTML = why || ''; $('pauseWhy').classList.toggle('hidden', !why);
+  }
   function resume() { hideScreens(); G.state = 'fly'; $('legend').classList.toggle('hidden', !G.legend || G.legendT <= 0); }
 
   document.addEventListener('click', e => {
@@ -1114,6 +1159,19 @@
     const s = G.s;
     if (flying) {
       if (a.has('pause')) pause();
+      // the phone flying the plane stopped (page closed, screen off, app gone): hold position rather
+      // than fly on with nobody at the stick. Armed only once a Pad has flown, re-armed when it is back.
+      const padNow = mimicPadConnected();
+      if (padNow && /Mimic Pad/.test(input.lastSource)) { G.padArmed = true; G.padWeb = webPhones() && !appPadConnected(); }
+      if (G.padArmed && !padNow) {
+        G.padLost = (G.padLost || 0) + dt;
+        if (G.padLost > 0.6) {
+          G.padArmed = false; G.padLost = 0;
+          pause(G.padWeb ? 'Your phone stopped sending. Wake it and keep the game page open on it, then press <b>A</b> on Resume.'
+            + (qrOn() ? '<span class="m-scan" data-mimic-join="pad" data-compact data-label="Page closed? Scan again"></span>' : '')
+            : 'The Mimic Pad stopped sending. Open the Pad in the Mimic app again, then press <b>A</b> on Resume.');
+        }
+      } else G.padLost = 0;
       if (a.has('camera')) { G.view = { chase: 'cockpit', cockpit: 'external', external: 'chase' }[G.view]; G.orbit.idle = 0; toast({ chase: 'Chase view', cockpit: 'Cockpit view', external: 'External view: drag to orbit' }[G.view], 1.2); }
       if (a.has('gear')) { G.ctl.gear = !G.ctl.gear; }
       if (a.has('flapsDown') && G.ctl.flaps < 3) { G.ctl.flaps++; toast('Flaps ' + ['up', '10', '20', '30'][G.ctl.flaps], 1); }
@@ -1288,7 +1346,13 @@
     window.__gw = G;
   }
 
-  window.addEventListener('gamepadconnected', e => { toast((/mimic/i.test(e.gamepad.id) ? 'Mimic connected: ' : 'Controller connected: ') + e.gamepad.id.slice(0, 40)); updateLegend(); });
+  window.addEventListener('gamepadconnected', e => {
+    const id = e.gamepad.id || '', name = id.replace(/\s*\(.*$/, '').slice(0, 40);
+    // a browser phone joins when it opens the page, before its START: on the title the scan card says so already
+    if (/mimic web/i.test(id)) { if (G.state !== 'title') toast('Phone connected: tap START on it'); }
+    else toast((/mimic/i.test(id) ? 'Mimic connected: ' : 'Controller connected: ') + name);
+    updateLegend();
+  });
   window.__gyrowing = { G, settings, FM, input, post, get rw() { return rw; }, get osm() { return osm; }, get DB() { return DB; }, openPlace, beginLoading, menuAction, show, showResult, toMenu, showGoal, toast, get world() { return world; }, get T() { return T; }, get life() { return life; }, get missions() { return missionDefs; }, startMode, camera, scene, renderer, hud };
 
   buildOptions();

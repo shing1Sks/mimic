@@ -1219,7 +1219,8 @@
   function walkFrame(dt) {
     const W = G.walk;
     W.t += dt;
-    const skip = skipKey;
+    // a phone's HOLD skips it too, like the replays and cutaways (a phone-only player has no Space)
+    const skip = skipKey || seats.some(x => x.kind === 'phone' && x.mc && x.mc.pressed('a'));
     skipKey = false;
     if (skip && W.t > 0.4) { W.t = W.dur; W.skipped = true; }
     // after a wicket the man who is out walks off, helmet off in his hand, head down, crossing the new batter on his way in
@@ -2280,7 +2281,7 @@
     const bs = bowlSeat(), ts = batSeat();
     let bp = '', tp = '';
     if (bs.kind !== 'cpu') {
-      if (G.walk) bp = 'The batter is walking in · <b>Space</b> skips';
+      if (G.walk) bp = `The batter is walking in · <b>${bs.kind === 'phone' ? keyA(bs.mc) : 'Space'}</b> skips`;
       else if (G.phase === 'ready') bp = (opt('aim') === 'ON' ? (G.aimRef ? 'Tilt to move the marker, ' : 'Hold the phone still, ') : '') + `<b>hold ${keyA(bs.mc)}</b> to run in`;
       else if (G.phase === 'runup') bp = `Whip your arm over, <b>let go of ${keyA(bs.mc)}</b> as it comes over`;
       else bp = G.phase === 'runup' ? 'Whip it over…' : 'Wrist twist = spin · wrist turned = swing';
@@ -2446,7 +2447,7 @@
     lobby.keyJoin = lobby.keyLeave = lobby.keySwap = false;
     return list;
   }
-  function openLobby() { lobby.st = LB.createLobby(2); lobby.guard = 0.35; showScreen('lobby'); renderLobby([]); if (window.MimicLink) MimicLink.start().then(renderOnline); renderOnline(); }
+  function openLobby() { lobby.st = LB.createLobby(2); lobby.guard = performance.now() + 350; showScreen('lobby'); renderLobby([]); if (window.MimicLink) MimicLink.start().then(renderOnline); renderOnline(); }
   /** The lobby's online-room box: the friend's link, and who is watching from where. */
   function renderOnline() {
     const box = $('online'), u = window.MimicRoom ? MimicRoom.inviteUrl() : '';
@@ -2491,7 +2492,9 @@
   }
   function lobbyFrame(dt) {
     const inputs = lobbyInputs();
-    if (lobby.guard > 0) { lobby.guard -= dt; inputs.forEach(p => { p.a = p.b = p.one = false; }); }
+    // the press that opened the lobby must not also take a seat: ignore presses for 0.35 s of real time
+    // (frame time is clamped, so on a slow PC a frame-counted guard swallowed the first real press)
+    if (performance.now() < lobby.guard) inputs.forEach(p => { p.a = p.b = p.one = false; });
     for (const e of LB.stepLobby(lobby.st, inputs, dt)) {
       if (e.type === 'join') { SFX.ui('ok'); AU.resume(); }
       else if (e.type === 'leave') SFX.ui('back');
@@ -2564,9 +2567,14 @@
   function updateCtrlStatus() {
     const app = isPhone(mc) && mc.via !== 'browser';
     const web = (isPhone(mc) && mc.via === 'browser') || (!!window.MimicLink && MimicLink.phones().length > 0);   // the card shows browser phones
-    const k = [app, web, ctrlMode(mc), qrOn()].join();
+    const live = window.MimicLink ? MimicLink.phones().filter(p => p.live && !p.guest).length : 0;
+    const k = [app, web, ctrlMode(mc), qrOn(), Math.min(live, 2)].join();
     if (k === ctrlKey) return;
+    // a second phone just came in on the title: two players want MULTIPLAYER, so point there
+    if (live >= 2 && !ctrlKey.endsWith(',2') && G.screen === 'title' && G.panel === 'main') { menuFocus.title = 1; refreshFocus(); }
     ctrlKey = k;
+    $('t-scan').dataset.ready = live >= 2 ? 'Two phones in: pick <b>MULTIPLAYER</b> (point at it and press <b>HOLD</b>)'
+      : 'Press <b>HOLD</b> on your phone to play, or click <b>PLAY</b>';
     const el = $('title-ctrl');
     el.classList.toggle('phone', isPhone(mc));
     el.classList.toggle('hidden', web);              // the card already says it, louder
@@ -2667,6 +2675,7 @@
   function frame(now) {
     requestAnimationFrame(frame);
     const rdt = Math.min(0.05, Math.max(0, (now - lastNow) / 1000));
+    const realDt = Math.min(0.25, Math.max(0, (now - lastNow) / 1000));   // unclamped-ish: menus that count real time
     lastNow = now;
     fpsWin.push(rdt); if (fpsWin.length > 120) fpsWin.shift();
     if (rdt > 0) dynResolution(rdt);
@@ -2675,7 +2684,7 @@
     updateCtrlStatus();
     if (!wandCursor && window.MimicCursor) wandCursor = MimicCursor.create(mc, { visible: () => !!activeMenu() });
     phoneButtons(wandCursor ? wandCursor.update() : false);
-    if (G.screen === 'lobby') lobbyFrame(rdt);
+    if (G.screen === 'lobby') lobbyFrame(realDt);   // hold-to-start in real time, even at a low frame rate
     roomFrame(rdt); sizeCanvas();
     let F = null;
     if (G.replay) {

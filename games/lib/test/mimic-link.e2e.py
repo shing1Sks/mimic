@@ -68,7 +68,7 @@ def main():
                 print('pc peers:', pc.evaluate("Array.from(MimicLink._peers.values()).map(p => ({ id: p.id, open: p.open, st: p.pc.connectionState, ice: p.pc.iceConnectionState }))"))
                 print(chr(10).join(errs))
                 raise
-            ph1.tap('.mode[data-mode=grip]')
+            ph1.tap('#go')   # the game asked for Grip: one big START
             try:
                 pc.wait_for_function("MimicController.all().length >= 1 && MimicController.all()[0].update() && MimicController.all()[0].connected", timeout=15000)
             except Exception:
@@ -126,7 +126,7 @@ def main():
             ph2 = phone('wand', 'phone2')
             ph2.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=15000)
             ph2.evaluate("__orient.alpha = 10")
-            ph2.tap('.mode[data-mode=wand]')
+            ph2.tap('#others'); ph2.tap('.mode[data-mode=wand]')   # the other path: "Other ways to hold"
             ph2.wait_for_timeout(200)
             ph2.evaluate("__orient.alpha = 25")
             pc.wait_for_function("MimicController.all().length === 2", timeout=15000)
@@ -139,7 +139,7 @@ def main():
 
             ph3 = phone('pad', 'phone3')
             ph3.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=15000)
-            ph3.tap('.mode[data-mode=pad]')
+            ph3.tap('#go')
             ph3.wait_for_timeout(400)
             ph3.evaluate("__mimicPhone.press('a', true); __mimicPhone.press('up', true)")
             pc.wait_for_timeout(300)

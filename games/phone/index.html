@@ -20,7 +20,16 @@
   </header>
 
   <div id="status" class="status"><span class="dot"></span><span class="txt">Starting</span></div>
-  <a id="appnote" class="appnote" href="https://mimic.shing.in/download/" target="_blank" rel="noopener" hidden><b>Smoother with the Mimic app.</b> Bluetooth, perfectly in sync. <span>Get it →</span></a>
+
+  <!-- The game picked how to hold the phone (the QR's &mode=): one big START. -->
+  <section id="hero" class="hero hidden">
+    <div class="h-k">You're playing</div>
+    <h1 id="gname">the game on your computer</h1>
+    <div class="h-hold"><span class="ic" id="hicon"></span><p id="hhow"></p></div>
+    <button id="go" class="go">START</button>
+    <p id="problem" class="problem hidden"></p>
+    <button id="others" class="others" type="button">Other ways to hold the phone</button>
+  </section>
 
   <section id="pick" class="modes">
     <button class="mode" data-mode="grip" style="--a:#FF6B4A">
@@ -47,7 +56,7 @@
 
   <p id="secure" class="note hidden">This page is not secure (plain http), so the browser hides the motion sensors.
     <b>Pad</b> works. For Grip and Wand open it over https, or by USB: <code>adb reverse tcp:8765 tcp:8765</code> and open <code id="usbUrl">http://localhost:8765/phone/</code>.</p>
-  <p class="foot">Works in Safari and Chrome. Keep this page open while you play.</p>
+  <p class="foot">Keep this page open while you play.<a id="appnote" class="appnote" href="https://mimic.shing.in/download/" target="_blank" rel="noopener" hidden>Android? The Mimic app plays over Bluetooth too.</a></p>
 </main>
 
 <!-- The controller. Its contents are built for the chosen mode by phone.js. -->
@@ -57,7 +66,9 @@
     <div id="cstatus" class="cstatus"><span class="dot"></span><span class="txt"></span></div>
     <div class="spacer"></div>
   </div>
+  <div id="hint" class="hintline hidden"></div>
   <div id="surface" class="surface"></div>
+  <div id="nosensor" class="nosensor hidden"><b>No motion from this device</b><p>Open this page on a phone: scan the code on the game screen with its camera.</p></div>
   <div id="rotate" class="rotate hidden"><svg viewBox="0 0 48 48"><rect x="16" y="6" width="16" height="30" rx="3"/><path d="M38 30a14 14 0 0 1-12 12M26 38l0 4 4 0"/></svg><p>Turn your phone sideways</p></div>
 </main>
 

@@ -115,7 +115,7 @@ def main():
                 ph.goto(u.replace('localhost', '127.0.0.1'))
                 ph.wait_for_function("__mimicPhone.S.conn === 'ok'", timeout=20000)
                 if not BASE: ph.wait_for_function('__mimicPhone.R.on === true', timeout=5000)   # (the dev server's phone log)
-                ph.tap('.mode[data-mode=grip]')
+                ph.tap('#go')
                 phones.append(ph)
             host.wait_for_function('MimicLink.phones().filter(p => p.connected).length === 2', timeout=20000)
             # each phone presses HOLD until it has a seat (a busy headless host can miss a short press)

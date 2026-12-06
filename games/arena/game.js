@@ -1622,15 +1622,19 @@
       const idx = ph.dev.startsWith('pad:') ? +ph.dev.slice(4) : ph.dev === 'auto' && ph.input.lastDevice === 'pad' && ph.input.pad ? ph.input.pad.index : null;
       if (idx === null) return null;
       const gp = (navigator.getGamepads ? navigator.getGamepads() : [])[idx];
-      if (!gp) return ph.dev.startsWith('pad:') ? 'app' : null;
+      // a browser phone that was dropped (its page closed) leaves no gamepad at all: still a browser phone
+      if (!gp) return ph.dev.startsWith('pad:') ? (ph.wasWeb ? 'browser' : 'app') : null;
+      ph.wasWeb = !!gp.__mimicWeb;
       return gp.__mimicWeb && window.MimicLink && !MimicLink.phones().some(p => p.index === idx && p.live) ? 'browser' : null;
     }
     function watchPads(dt) {
       for (const ph of H) {
         const q = quietPad(ph);
-        ph.quietT = q ? (ph.quietT || 0) + dt : 0;
+        if (!q) ph.lostSaid = false;   // sending again: a later loss pauses again
+        ph.quietT = q && !ph.lostSaid ? (ph.quietT || 0) + dt : 0;
         if (ph.quietT < 0.5) continue;
-        ph.quietT = 0;
+        // pause once per loss: a phone gone for good must not pause the others again after every Resume
+        ph.quietT = 0; ph.lostSaid = true;
         const who = H.length > 1 ? `P${ph.slot + 1}'s phone` : 'Your phone';
         pause(`<b>${who} stopped sending.</b> ` + (q === 'browser' ? 'Wake it up and keep the game open on it (or scan the code again), then Resume.' : 'Reconnect it, then Resume.'));
         return true;

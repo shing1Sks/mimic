@@ -1458,6 +1458,8 @@
    * phone (the app's phones have no screen for it). Sent only when something changed.
    */
   let phoneKey = '';
+  // a phone that dropped and rejoined gets its line again (it comes back with the last all-phones line)
+  if (window.MimicLink && MimicLink.on) MimicLink.on('join', () => { phoneKey = ''; });
   function sayOnPhones() {
     if (!window.MimicLink || !MimicLink.hint) return;
     const a = keyOf(mc, 'a'), b = keyOf(mc, 'b');

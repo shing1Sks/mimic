@@ -34,6 +34,7 @@
  *                              only: iOS Safari has no vibration)
  *   game({ name, how, accent, labels })  what the phone shows: the game's name, how to hold the
  *                              phone, its colour, and labels for its keys ({ a: 'HOLD · bowl' ...})
+ *                              (labels show on the Grip layout only; Wand and Pad keep their captions)
  *   hint(gamepadIndex | null, text)  a line on that phone's screen (null: every phone), e.g.
  *                              "You're batting: swing as it arrives". '' clears it.
  *   on('join' | 'leave' | 'change', fn)
@@ -243,6 +244,7 @@
       pc: new RTCPeerConnection({ iceServers: ice }), iceQ: [], ctl: null, motion: null, open: false,
       axes: [0, 0, 0, 0, 0, 0], buttons: 0, pad: {}, ts: 0, lastSeq: 0, stampT: 0, hist: [], tl: P().createTimeline(),
       rttMs: null, offset: null, bestRtt: Infinity, latencyMs: null, hz: 0, _cnt: 0, _cntT: now(), t0: now(), pongT: 0,
+      liveOnce: false, ready: false,   // a renegotiating phone goes live (and closes the panel) again
     });
     p.label = '';
     const k = id + ':' + d.sid;
@@ -275,7 +277,7 @@
     }
     if (ch.label !== 'ctl') return;
     p.ctl = ch;
-    ch.onopen = () => { p.open = true; ping(p); };
+    ch.onopen = () => { p.open = true; p.pongT = now(); ping(p); };   // silence counts from the open link, not the offer
     if (ch.readyState === 'open') { p.open = true; ping(p); }
     ch.onclose = () => { if (p.sid === sid) drop(p); };
     ch.onmessage = e => {
@@ -745,7 +747,6 @@
     const list = phones().filter(p => !p.guest);
     const live = list.filter(p => p.live);
     const on = list.length > 0;
-    const lat = p => (p.latencyMs !== null ? ` · ${Math.max(1, Math.round(p.latencyMs))} ms` : '');
     let body;
     if (!on) {
       body = `<div class="ck">${esc(el.getAttribute('data-kicker') || 'Play with your phone')}</div>
@@ -756,7 +757,7 @@
         <div class="cs"><i></i>Waiting for a phone…</div>
         <div class="cf">No app to install · iPhone and Android</div>`;
     } else {
-      const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' + lat(p) : p.started ? 'phone stopped: wake it, or scan again' : 'tap START on the phone'}</small></li>`);
+      const rows = list.map(p => `<li class="${p.live ? 'live' : ''}"><i></i>Player ${p.player}<small>${p.live ? 'connected' : p.started ? 'phone stopped: wake it, or scan again' : 'tap START on the phone'}</small></li>`);
       const ready = live.length ? el.getAttribute('data-ready') : '';
       // Chrome starts no sound until this page is clicked or a key pressed, and a phone press doesn't
       // count: a phone-only player would play in silence (no commentary, no music)
@@ -773,8 +774,9 @@
       `<button class="cq" type="button" title="Show a bigger code"${on && live.length >= want ? ' hidden' : ''}>${qrSvg(u)}</button><div class="ct">${body}</div></div>`;
     if (el.__card !== html) { el.__card = html; el.innerHTML = html; }
   }
+  let cardsOn = false;   // boot() turns cards on once qr.js is in, and never on a friend's ?join= page
   if (doc) doc.addEventListener('pointerdown', () => setTimeout(renderCards, 0), { capture: true, once: true });
-  function renderCards() { if (doc) doc.querySelectorAll('[data-mimic-join][data-card]').forEach(el => { if (!el.hidden && relayUp()) renderCard(el); }); }
+  function renderCards() { if (doc && cardsOn) doc.querySelectorAll('[data-mimic-join][data-card]').forEach(el => { if (!el.hidden && relayUp()) renderCard(el); }); }
 
   function scanJoins(root) {
     const els = (root || doc).querySelectorAll ? (root || doc).querySelectorAll('[data-mimic-join]') : [];
@@ -823,6 +825,7 @@
       return;
     }
     ready.then(() => {
+      cardsOn = true;
       mountRoot();
       // a page reload keeps its room: phones that were connected come back by themselves
       if (sget('mimic.link.active')) startHost();

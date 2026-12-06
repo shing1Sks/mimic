@@ -52,6 +52,9 @@
       if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return null;
       const h = document.elementFromPoint(x, y);
       const c = h && h.closest ? h.closest(selector) : null;
+      // a phone's pointer never clicks the scan card (mimic-link data-mimic-join): its code is for the
+      // next phone's camera, and a press over it would open the big QR panel instead of the menu item
+      if (c && c.closest('[data-mimic-join]')) return null;
       return c && !c.disabled && c.offsetParent !== null ? c : null;
     };
     let pos = { x: innerWidth / 2, y: innerHeight / 2 }, last = performance.now(), hovering = null, clickT = 0;

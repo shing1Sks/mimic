@@ -22,6 +22,7 @@ window.__orient = { alpha: 0, beta: 0, gamma: 0 };
 window.__vib = [];
 navigator.vibrate = p => { window.__vib.push(p); return true; };
 setInterval(() => {
+  if (typeof DeviceOrientationEvent === 'undefined') return;   // about:blank before the phone page loads
   const o = window.__orient, n = () => (Math.random() - 0.5) * 0.02;
   window.dispatchEvent(new DeviceOrientationEvent('deviceorientation', { alpha: o.alpha + n(), beta: o.beta + n(), gamma: o.gamma + n() }));
 }, 16);

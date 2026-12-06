@@ -564,6 +564,8 @@
 
   function layout() {
     if (!S.playing) return;
+    // the controls are rebuilt: a key held now would never see its pointerup, so let go of it first
+    if (held.size || sticks.some(s => s.pid !== null)) releaseAll();
     clear();
     const r = surface.getBoundingClientRect();
     const W = r.width, H = r.height;
@@ -600,6 +602,8 @@
       const pr = $('problem');
       pr.innerHTML = isIOS ? '<b>Motion access was refused.</b> Close this tab, scan the code again and tap <b>Allow</b>. (Or Settings › Safari › Motion &amp; Orientation Access.)'
         : '<b>No motion access.</b> Allow motion sensors for this site in the browser settings, then tap START again.';
+      // no START screen (the code named no mode): show it above the choices instead of inside the hidden hero
+      if ($('hero').classList.contains('hidden')) $('pick').before(pr); else $('go').after(pr);
       pr.classList.remove('hidden');
       return;
     }

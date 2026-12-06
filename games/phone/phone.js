@@ -104,6 +104,8 @@
     C.signal = new P.Signal(SIG, room, me, onSignal, { wait: 8000 });
     C.signal.start();
     connect();
+    // no game answers this room (closed, or a QR from a video or photo): say so early, not after the retries
+    setTimeout(() => { if (!C.ever && !retired) $('lookfor').classList.remove('hidden'); }, 7000);
   }
 
   /** The game's name, how to hold the phone, its colour and key labels (mimic-link.js MimicLink.game). */
@@ -156,6 +158,8 @@
     C.ctl.onopen = () => {
       if (C.sid !== sid) return;
       C.retry = 0;
+      C.ever = true;
+      $('lookfor').classList.add('hidden');
       if (tabs) try { tabs.postMessage({ t: 'active', room, sid }); } catch (e) { /* closed */ }
       setConn('ok', 'Connected');
       routeOf(pc).then(r => { if (C.sid === sid) { C.route = r; statusText(); } });

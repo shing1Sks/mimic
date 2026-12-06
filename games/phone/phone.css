@@ -124,6 +124,8 @@ body[data-mode="pad"] #ctl { padding: 0; }
 .others { all: unset; align-self: center; color: var(--dim); font-size: 13px; padding: 4px 8px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .others.open { color: var(--text); }
 .status.bad, .cstatus.bad { cursor: pointer; color: var(--text); }
+.lookfor { margin: -6px 0 0; padding: 12px 14px; border-radius: 14px; background: rgba(242, 184, 102, .07); border: 1px solid rgba(242, 184, 102, .28); font-size: 13.5px; color: var(--dim); }
+.lookfor b { color: var(--text); }
 
 /* controller: the game's live hint ("You're batting: swing as it arrives") */
 .hintline { margin: 0; padding: 10px 14px; border-radius: 14px; text-align: center; font-size: 15px; font-weight: 600; line-height: 1.35;

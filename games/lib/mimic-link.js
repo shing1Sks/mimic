@@ -542,6 +542,7 @@
     box-shadow:0 0 0 4px color-mix(in srgb,var(--a) 35%,transparent),0 0 36px color-mix(in srgb,var(--a) 25%,transparent);transition:width .35s,height .35s,box-shadow .2s}
   .mml-card .cq:hover,.mml-card .cq:focus-visible{box-shadow:0 0 0 4px var(--a),0 0 40px color-mix(in srgb,var(--a) 45%,transparent)}
   .mml-card .cq svg{display:block;width:100%;height:100%}
+  .mml-card .cq[hidden]{display:none}
   .mml-card.on .cq{width:var(--mml-q-on,clamp(84px,12vh,112px));height:var(--mml-q-on,clamp(84px,12vh,112px));box-shadow:0 0 0 3px rgba(255,255,255,.12)}
   .mml-card .ct{min-width:0;display:flex;flex-direction:column;gap:clamp(6px,1.2vh,10px)}
   .mml-card .ck{font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--a)}

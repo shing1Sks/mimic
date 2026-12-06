@@ -29,6 +29,13 @@
       (p.buttons.length === 12 || (/mimic/i.test(p.id) && p.buttons.length < 16));
   }
   const sending = p => !(p.axes[0] === 0 && p.axes[1] === 0 && p.axes[2] === 0 && p.axes[5] === 0);
+  /** A browser phone (mimic-link) whose page stopped sending: it keeps its last pose until its link times out. */
+  function staleWeb(p) {
+    if (!/mimic web/i.test(p.id) || !window.MimicLink || !MimicLink.phones) return false;
+    const w = MimicLink.phones().find(x => x.index === p.index);
+    return !!w && !w.live;
+  }
+  const isLiveMotion = p => isMotionPad(p) && sending(p) && !staleWeb(p);
 
   function create(mc) {
     const track = K.createTrack();
@@ -71,7 +78,9 @@
         if (sending(p)) c.push(p); else silent = true;
       }
       S.padSilent = silent && !c.length;
-      return c[mc.slot || 0] || null;
+      // a dead browser tab still in the list gives way to a phone that is sending (a rescan)
+      const live = c.filter(p => !staleWeb(p));
+      return (live.length ? live : c)[mc.slot || 0] || null;
     }
     function poll() {
       const p = pad();
@@ -137,5 +146,5 @@
   }
 
   window.BW = window.BW || {};
-  window.BW.Input = { create };
+  window.BW.Input = { create, staleWeb, isLiveMotion };
 })();

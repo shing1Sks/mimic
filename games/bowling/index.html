@@ -33,9 +33,29 @@
       <p class="t-sub">The phone is the ball in your hand.</p>
     </header>
     <div class="menu" id="title-menu">
-      <button class="mi primary" data-act="game">QUICK GAME <small>10 frames</small></button>
-      <div class="mi opt" data-opt="players"><span>BOWLERS</span><span class="ov"><i class="arr">&#9664;</i><b>1</b><i class="arr">&#9654;</i></span></div>
+      <button class="mi primary" data-act="game">PLAY <small id="play-sub">10 frames · 1 bowler</small></button>
       <button class="mi" data-act="practice">PRACTICE <small>endless racks</small></button>
+      <button class="mi" data-act="settings">SETTINGS <small>bowlers, ball, hand, sound</small></button>
+      <button class="mi minor" data-act="howto">HOW TO PLAY</button>
+    </div>
+    <div class="t-connect">
+      <div id="title-ctrl" class="ctrl-status"><i></i><div><span>No phone yet</span><small>Scan the code with your phone, or click <b>PLAY</b> to use the mouse.</small></div></div>
+    </div>
+  </div>
+  <div class="t-right">
+    <div class="t-scan" id="t-scan" data-mimic-join="grip" data-card data-players="1"
+         data-step="Hold it like the ball, top of the phone toward the pins"
+         data-ready="Press <b>HOLD</b> on your phone to play, or click <b>PLAY</b>"></div>
+    <div class="t-app hidden" id="t-app">Mimic app on Android? Pair it over Bluetooth and pick <b>Grip</b>.</div>
+  </div>
+</div>
+
+<!-- ============ SETTINGS ============ -->
+<div id="settings" class="screen modal hidden">
+  <div class="card set-card">
+    <h2>SETTINGS</h2>
+    <div class="menu" id="set-menu">
+      <div class="mi opt" data-opt="players" title="Take turns with one phone"><span>BOWLERS <small>pass the phone</small></span><span class="ov"><i class="arr">&#9664;</i><b>1</b><i class="arr">&#9654;</i></span></div>
       <div class="mi opt" data-opt="ball"><span>BALL</span><span class="ov"><i class="arr">&#9664;</i><b>15 LB</b><i class="arr">&#9654;</i></span></div>
       <div class="mi opt" data-opt="hand"><span>BOWLING HAND</span><span class="ov"><i class="arr">&#9664;</i><b>RIGHT</b><i class="arr">&#9654;</i></span></div>
       <div class="mi opt" data-opt="aim" title="Normal keeps a quarter of your aim error, Pro is 1:1"><span>AIM <small>Normal forgives</small></span><span class="ov"><i class="arr">&#9664;</i><b>NORMAL</b><i class="arr">&#9654;</i></span></div>
@@ -44,13 +64,14 @@
       <div class="mi opt vol"><span>MUSIC</span><span class="ov"><input class="vol-in mus-in" type="range" min="0" max="100" step="5" value="50" aria-label="Music volume"><b class="mus-v">50%</b></span></div>
       <div class="mi opt" data-opt="quality" title="Auto lowers the render resolution if the frame rate drops"><span>QUALITY</span><span class="ov"><i class="arr">&#9664;</i><b>AUTO</b><i class="arr">&#9654;</i></span></div>
     </div>
-    <div class="t-connect">
-      <div id="title-ctrl" class="ctrl-status"><i></i><span>Mouse</span></div>
-      <div class="mimic-scan" data-mimic-join="grip" data-compact></div>
-    </div>
+    <div class="menu row"><button class="mi primary" data-act="back">DONE</button></div>
   </div>
-  <div class="t-right">
-    <h3>HOW TO BOWL</h3>
+</div>
+
+<!-- ============ HOW TO PLAY ============ -->
+<div id="howto" class="screen modal hidden">
+  <div class="card howto-card">
+    <div class="e-kicker">HOW TO BOWL</div>
     <ul class="howto">
       <li><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="10" rx="1.5"/><path d="M12 13v8M8 21h8"/></svg><b>Face the pins</b><span>No aligning: the lane is set each time you pick up the ball</span></li>
       <li><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><circle cx="10" cy="11" r="1" /><circle cx="13.5" cy="10.5" r="1"/><circle cx="12" cy="14" r="1"/></svg><b>Grab</b><span>Hold <kbd class="k-hold">Vol Down</kbd>: the ball is in your hand</span></li>
@@ -68,6 +89,8 @@
       <p>Your swing is the ball: a lazy swing rolls a lazy ball, left goes left, let go early and it drops there. Let go up to a beat after the bottom and the ball leaves from the bottom (thumbs lift late); later than that it lofts. You stand still, so the game adds the walk of a real approach to every forward throw. <b>Aim Normal</b> keeps a quarter of how far off your line is (a phone swing scatters more than a real one); <b>Pro</b> is 1:1. <b>Bumpers</b> put rails over the gutters. Your first game starts with a <b>line-up</b>: three practice swings at an empty lane that fit straight ahead to how the phone sits in your hand (redo it from the pause menu).</p>
       <p><b>Mouse (fallback):</b> down to swing back, up to swing through, hold left button to grip, release to bowl. <kbd>Z</kbd>/<kbd>X</kbd> twist, <kbd>Esc</kbd> pause, <kbd>M</kbd> mute.</p>
     </details>
+    <p class="t-safety">Keep a firm grip and some space around you: you let go of the key, never the phone.</p>
+    <div class="menu row"><button class="mi primary" data-act="back">GOT IT</button></div>
   </div>
 </div>
 
@@ -92,6 +115,7 @@
 <div id="pause" class="screen modal hidden">
   <div class="card">
     <h2>PAUSED</h2>
+    <p class="pause-why hidden" id="pause-why"></p>
     <div class="menu" id="pause-menu">
       <button class="mi primary" data-act="resume">RESUME</button>
       <button class="mi" data-act="rack">FRESH RACK</button>

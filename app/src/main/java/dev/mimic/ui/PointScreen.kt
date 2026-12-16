@@ -94,10 +94,12 @@ fun PointScreen(activity: ComponentActivity, hid: HidController, s: Settings, ha
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         // Top: status, plus one deliberate CENTRE button at the far end from the thumb zone.
         // It taps F9, which the Mimic tray (Windows) turns into "cursor to the middle of the screen".
+        // A tap, never held: nothing on the PC needs F9 down, and a held key that loses its release
+        // leaves Windows repeating it.
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             CentreButton(Modifier.align(Alignment.TopCenter).padding(top = 8.dp), haptics,
-                onCentre = { hid.setKey(KeySet.F9, true) },
-                onLift = { hid.setKey(KeySet.F9, false) })
+                onCentre = { hid.tapKey(KeySet.F9) },
+                onLift = {})
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(if (asleep) "Asleep" else "Pointing", style = Title.copy(color = if (asleep) Ink.dim else accent))
                 Text(

@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,10 @@ class HidController(private val ctx: Context, private val lastHost: Persisted<St
     private var motionDirty = false
     private val keys = KeySet()
     private var keysDirty = false
+    // Held state is sent again after it changes, in case the PC never got it (see ReportRefresh).
+    private val keyRefresh = ReportRefresh()
+    private val buttonRefresh = ReportRefresh()
+    private var sentButtons = 0
 
     private val sdp = BluetoothHidDeviceAppSdpSettings(
         "Mimic", "Phone as mouse and gamepad", "Mimic",
@@ -90,6 +95,8 @@ class HidController(private val ctx: Context, private val lastHost: Persisted<St
                         host = device; status = Status.Connected
                         lastHost.value = device.address
                         reconnecting = null
+                        // A new link starts from what the phone holds now (usually nothing held).
+                        synchronized(lock) { keysDirty = true; mouseDirty = true }
                     }
                     BluetoothProfile.STATE_DISCONNECTED -> {
                         val wasHost = host == device
@@ -285,12 +292,20 @@ class HidController(private val ctx: Context, private val lastHost: Persisted<St
         if (state != pad) { pad = state; padDirty = true }
     }
 
-    /**
-     * Keyboard: HID usage code (see KeySet), held while down. Only Point's CENTRE uses it (F9, which
-     * the Windows tray turns into "cursor to the middle"); a tap shorter than one flush still arrives.
-     */
+    /** Keyboard: HID usage code (see KeySet), held while down; a tap shorter than one flush still arrives. */
     fun setKey(code: Int, down: Boolean) = synchronized(lock) {
         if (if (down) keys.down(code) else keys.up(code)) keysDirty = true
+    }
+
+    /**
+     * Press and release at once: the PC gets one report with the key, the release 8 ms later. Point's
+     * CENTRE taps F9 this way (the Windows tray turns it into "cursor to the middle"). It used to hold
+     * F9 for as long as the finger stayed down, and a release that never arrived left Windows
+     * repeating F9 until something else was pressed.
+     */
+    fun tapKey(code: Int) = synchronized(lock) {
+        val pressed = keys.down(code)
+        if (keys.up(code) || pressed) keysDirty = true
     }
 
     fun releaseKeys() = synchronized(lock) { if (keys.clear()) keysDirty = true }
@@ -313,6 +328,7 @@ class HidController(private val ctx: Context, private val lastHost: Persisted<St
         var padBytes: ByteArray? = null
         var motionBytes: ByteArray? = null
         var keyBytes: ByteArray? = null
+        val now = SystemClock.uptimeMillis()
         synchronized(lock) {
             val ix = accX.roundToInt().coerceIn(-32767, 32767)
             val iy = accY.roundToInt().coerceIn(-32767, 32767)
@@ -321,23 +337,27 @@ class HidController(private val ctx: Context, private val lastHost: Persisted<St
             if (ix != 0 || iy != 0 || iw != 0 || mouseDirty) {
                 mouse = HidDescriptor.mouseReport(mouseButtons, ix, iy, iw, 0)
                 mouseDirty = false
+                if (mouseButtons != sentButtons) { sentButtons = mouseButtons; buttonRefresh.changed(now) }
+            } else if (buttonRefresh.due(now)) {
+                mouse = HidDescriptor.mouseReport(mouseButtons, 0, 0, 0, 0)   // buttons again, no motion
             }
             if (padDirty) { padBytes = HidDescriptor.padReport(pad); padDirty = false }
             if (motionDirty) { motionBytes = motionReport(motionButtons, motionAxes); motionDirty = false }
-            if (keysDirty) { keyBytes = keys.report(); keysDirty = keys.owesReport }
+            if (keysDirty) { keyBytes = keys.report(); keysDirty = keys.owesReport; keyRefresh.changed(now) }
+            else if (keyRefresh.due(now)) keyBytes = keys.report()   // same keys again
         }
-        try {
-            mouse?.let { timedSend(h, dev, HidDescriptor.MOUSE_ID, it) }
-            padBytes?.let { timedSend(h, dev, HidDescriptor.PAD_ID, it) }
-            motionBytes?.let { timedSend(h, dev, HidDescriptor.MOTION_ID, it) }
-            keyBytes?.let {
-                // Key presses are rare and must not be lost: a refused report is resent next tick.
-                if (!timedSend(h, dev, HidDescriptor.KEYBOARD_ID, it)) synchronized(lock) { keysDirty = true }
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "sendReport failed", e)
+        // Each report on its own: one that throws must not take the ones after it (a key release) with it.
+        mouse?.let { send(h, dev, HidDescriptor.MOUSE_ID, it) }
+        padBytes?.let { send(h, dev, HidDescriptor.PAD_ID, it) }
+        motionBytes?.let { send(h, dev, HidDescriptor.MOTION_ID, it) }
+        keyBytes?.let {
+            // Key presses are rare and must not be lost: a refused report is resent next tick.
+            if (!send(h, dev, HidDescriptor.KEYBOARD_ID, it)) synchronized(lock) { keysDirty = true }
         }
     }
+
+    private fun send(h: BluetoothHidDevice, dev: BluetoothDevice, id: Int, data: ByteArray): Boolean =
+        try { timedSend(h, dev, id, data) } catch (e: Exception) { Log.w(TAG, "sendReport $id failed", e); false }
 
     // ---------------- diagnostics ----------------
     private var statOk = 0; private var statFail = 0

@@ -198,21 +198,25 @@ internal fun CentreButton(modifier: Modifier, haptics: HapticEngine, onCentre: (
                     var fired = false
                     var lastT = first.uptimeMillis
                     fun fire() { if (!fired) { fired = true; Log.i("MimicGrip", "centre on"); onCentre() } }
-                    while (true) {
-                        val wait = DeliberateTap.MIN_MS - (lastT - first.uptimeMillis)
-                        val ev = if (fired || wait <= 0) awaitPointerEvent() else withTimeoutOrNull(wait) { awaitPointerEvent() }
-                        if (ev == null) { fire(); continue }   // held long enough
-                        val c = ev.changes.firstOrNull { it.id == first.id } ?: break
-                        lastT = c.uptimeMillis
-                        val inside = c.position.x >= 0f && c.position.y >= 0f &&
-                            c.position.x <= size.width && c.position.y <= size.height
-                        if (!c.pressed) { if (tap.up(c.uptimeMillis, inside)) fire(); c.consume(); break }
-                        if (!inside) { tap.cancel(); break }
-                        if (tap.ready(c.uptimeMillis)) fire()
+                    try {
+                        while (true) {
+                            val wait = DeliberateTap.MIN_MS - (lastT - first.uptimeMillis)
+                            val ev = if (fired || wait <= 0) awaitPointerEvent() else withTimeoutOrNull(wait) { awaitPointerEvent() }
+                            if (ev == null) { fire(); continue }   // held long enough
+                            val c = ev.changes.firstOrNull { it.id == first.id } ?: break
+                            lastT = c.uptimeMillis
+                            val inside = c.position.x >= 0f && c.position.y >= 0f &&
+                                c.position.x <= size.width && c.position.y <= size.height
+                            if (!c.pressed) { if (tap.up(c.uptimeMillis, inside)) fire(); c.consume(); break }
+                            if (!inside) { tap.cancel(); break }
+                            if (tap.ready(c.uptimeMillis)) fire()
+                        }
+                    } finally {
+                        // also when the gesture is cancelled mid-press: whatever went on must come off
+                        down = false
+                        Log.i("MimicGrip", "centre up fired=$fired")
+                        if (fired) onLift()
                     }
-                    down = false
-                    Log.i("MimicGrip", "centre up fired=$fired")
-                    if (fired) onLift()
                 }
             },
         contentAlignment = Alignment.Center,

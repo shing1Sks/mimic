@@ -358,8 +358,9 @@ class RawInputWindow : NativeWindow
     /** Mimic mouse button went down (true) or up (false). */
     public event Action<bool> MimicButton;
     public event Action OtherMoved;
-    /** The phone's Centre (Grip CENTRE / hold Vol Up sends F9 from the Mimic keyboard). */
+    /** The phone's Centre (Point's CENTRE taps F9 on the Mimic keyboard). Once per press. */
     public event Action MimicCentre;
+    bool mimicF9Down;
 
     public RawInputWindow()
     {
@@ -429,7 +430,14 @@ class RawInputWindow : NativeWindow
                         // RAWKEYBOARD: MakeCode (2), Flags (2), Reserved (2), VKey (2)
                         ushort kflags = (ushort)Marshal.ReadInt16(buf, (int)hsz + 2);
                         ushort vkey = (ushort)Marshal.ReadInt16(buf, (int)hsz + 6);
-                        if (mimic && vkey == VK_F9 && (kflags & RI_KEY_BREAK) == 0 && MimicCentre != null) MimicCentre();
+                        if (mimic && vkey == VK_F9)
+                        {
+                            // Windows repeats a held key ~30 times a second: an F9 left down by a lost
+                            // release must not keep pulling the pointer to the middle.
+                            bool press = (kflags & RI_KEY_BREAK) == 0;
+                            if (press && !mimicF9Down && MimicCentre != null) MimicCentre();
+                            mimicF9Down = press;
+                        }
                     }
                     else if (mimic)
                     {

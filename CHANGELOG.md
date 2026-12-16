@@ -2,6 +2,15 @@
 
 Updated just before each approved release, not on every change.
 
+## 1.0.1 (2026-12-17)
+
+- **Fixed: the laptop's cursor kept vanishing, menus closed as soon as they opened and drags
+  dropped.** Point's CENTRE held F9 down for as long as your finger stayed on it, and if the release
+  never reached the laptop, Windows went on repeating F9 about 30 times a second, in every app, until
+  the phone let go. CENTRE now taps F9, and the app sends held keys and mouse buttons again shortly
+  after each change, so one report lost on the Bluetooth link can no longer leave anything stuck.
+- **Windows tray:** a held F9 centres the pointer once, not on every repeat.
+
 ## Scan to play, in every game (2026-12-06)
 
 - **The QR is the way in:** every game's first screen leads with a big "Scan to play" card: point the
